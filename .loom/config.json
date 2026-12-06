@@ -1,0 +1,8 @@
+{
+  "harnesses": [
+    "claude-code"
+  ],
+  "ci": "github",
+  "hook": true,
+  "finish": "commit-branch-merge"
+}
