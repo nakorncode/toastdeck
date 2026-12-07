@@ -3,3 +3,4 @@
 # Decisions in force
 
 - [The runtime depends on the windows crate only](20261207-1129-runtime-dependency-policy.md)
+- [The UI thread owns all state and background threads talk to it through a mailbox](20261207-1139-app-threading-model.md)
