@@ -4,6 +4,7 @@
 
 ## Finished
 
+- [A guide for users and a guide for contributors](20261207-1347-user-and-contributor-docs/report.md)
 - [A small log file that cannot grow without limit](20261207-1340-bounded-log-file/report.md)
 - [Install toastdeck with one click, and release it from a version tag](20261207-1330-installer-and-release-workflow/report.md)
 - [Know whether toastdeck can hide the Windows toast banner, and say so](20261207-1326-native-banner-investigation/report.md)
