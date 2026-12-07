@@ -33,7 +33,7 @@ while the listener keeps receiving.
 | The full set of Group Policy templates contains no setting that hides banners only | unverified | Reading every ADMX notification setting would settle it |
 | The per-app registry values `ShowBanner`, `Enabled` and `ShowInActionCenter` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings` are undocumented | unverified | No Microsoft page was found; a Microsoft page would settle it |
 | `ShowBanner` set to 0 for an app hides its banner and the listener still receives the notification | unverified | A test on a machine whose owner agrees would settle it |
-| `NOC_GLOBAL_SETTING_TOASTS_ENABLED` does not hide banners | unverified | https://learn.microsoft.com/en-us/answers/a/12428433 (one forum post); repeating the test would settle it |
+| `NOC_GLOBAL_SETTING_TOASTS_ENABLED` set to 0 hides banners and the listener still receives the notification | unverified | No source found; a test on a machine whose owner agrees would settle it |
 | `PushNotifications\ToastEnabled` set to 0 also silences the sending apps | unverified | An earlier test outside this repository; repeating it would settle it |
 | Notifications held back by Do Not Disturb still reach the listener | unverified | https://support.microsoft.com/windows/feeca47f-0baf-5680-16f0-8801db1a8466 says they go to Notification Center; turning Do Not Disturb on and listing would settle it |
 | Hiding the banner window from outside works and is stable | unverified | No source found; a test on several Windows versions would settle it |
@@ -44,5 +44,4 @@ while the listener keeps receiving.
 - https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotification.suppresspopup
 - https://learn.microsoft.com/en-us/uwp/api/windows.ui.shell.focussessionmanager
 - https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-notifications
-- https://learn.microsoft.com/en-us/answers/a/12428433
 - https://support.microsoft.com/windows/feeca47f-0baf-5680-16f0-8801db1a8466
