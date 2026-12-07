@@ -119,6 +119,13 @@ pub fn chime_wanted(deck: &Deck, event: &Event) -> bool {
     }
 }
 
+/// The tone to play after one wake-up: the saved tone when a card wanted a chime and sound is on.
+///
+/// The answer is one tone however many cards arrived.
+pub fn chime_tone(settings: &Settings, wanted: bool) -> Option<Tone> {
+    (wanted && settings.sound).then_some(settings.tone)
+}
+
 /// Applies a choice made in the tray menu.
 ///
 /// A corner choice ends the `--corner` override, so it counts as a change even when it names the
@@ -545,8 +552,8 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
                 redraw_after_change(app);
             }
             // One chime per wake-up, however many cards arrived.
-            if chime && app.settings.sound {
-                sound::play(app.settings.tone);
+            if let Some(tone) = chime_tone(&app.settings, chime) {
+                sound::play(tone);
             }
         }
         UiMessage::MouseMove { x, y } => {
@@ -1114,6 +1121,18 @@ mod tests {
                 reply,
             }
         ));
+    }
+
+    #[test]
+    fn chime_plays_the_saved_tone_only_when_wanted_and_sound_is_on() {
+        let mut settings = Settings {
+            tone: Tone::Vega,
+            ..Settings::default()
+        };
+        assert_eq!(chime_tone(&settings, true), Some(Tone::Vega));
+        assert_eq!(chime_tone(&settings, false), None);
+        settings.sound = false;
+        assert_eq!(chime_tone(&settings, true), None);
     }
 
     #[test]
