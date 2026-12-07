@@ -1,0 +1,431 @@
+//! The tray window: a message-only window that owns the notification-area icon and its popup menu.
+//!
+//! The window reports each chosen [`TrayCommand`] to the callback given to [`Tray::new`]. It does
+//! not know what the commands do. One tray is supported per thread.
+
+use std::cell::{Cell, RefCell};
+use std::mem::size_of;
+use std::sync::Once;
+
+use windows::core::{w, PCWSTR};
+use windows::Win32::Foundation::{HMODULE, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Shell::{
+    Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
+    NIM_SETVERSION, NOTIFYICONDATAW, NOTIFYICON_VERSION_4, NOTIFY_ICON_DATA_FLAGS,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
+    GetCursorPos, GetSystemMetrics, LoadIconW, LoadImageW, PostMessageW, RegisterClassExW,
+    RegisterWindowMessageW, SetForegroundWindow, TrackPopupMenu, HICON, HWND_MESSAGE,
+    IDI_APPLICATION, IMAGE_ICON, LR_SHARED, MF_GRAYED, MF_SEPARATOR, MF_STRING, SM_CXSMICON,
+    SM_CYSMICON, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_STYLE, WM_APP, WM_COMMAND,
+    WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSEXW,
+};
+
+use super::menu::{self, MenuItem, MenuState, TrayCommand};
+use crate::model::CaptureAccess;
+
+/// The class name of the tray window; the end-to-end script finds the window by it.
+pub const TRAY_CLASS: &str = "ToastdeckTray";
+
+/// The `uID` of the notification icon.
+pub const ICON_ID: u32 = 1;
+
+/// The callback message the shell sends for icon events.
+const CALLBACK_MESSAGE: u32 = WM_APP + 1;
+
+/// The resource id of the icon in this executable.
+const ICON_RESOURCE: usize = 1;
+
+/// The callback that receives the commands of this thread's tray.
+type CommandHandler = Box<dyn FnMut(TrayCommand)>;
+
+thread_local! {
+    /// The callback of this thread's tray.
+    static HANDLER: RefCell<Option<CommandHandler>> = const { RefCell::new(None) };
+    /// The state the next menu and the tooltip are built from.
+    static STATE: Cell<MenuState> = const {
+        Cell::new(MenuState { access: CaptureAccess::Unspecified, cards: 0 })
+    };
+    /// The message id of `TaskbarCreated`; zero until the tray is created.
+    static TASKBAR_MESSAGE: Cell<u32> = const { Cell::new(0) };
+}
+
+/// The notification-area icon and the message-only window that receives its messages.
+pub struct Tray {
+    /// The message-only window; destroyed when the tray is dropped.
+    hwnd: HWND,
+}
+
+impl Tray {
+    /// Creates the tray window and adds the icon. `on_command` receives each command the menu sends.
+    ///
+    /// Fails only when the window cannot be created. A missing icon is not an error.
+    pub fn new(on_command: Box<dyn FnMut(TrayCommand)>) -> windows::core::Result<Tray> {
+        // SAFETY: GetModuleHandleW with no name returns the handle of this executable.
+        let instance = unsafe { GetModuleHandleW(None)? };
+        register_class(instance);
+        // SAFETY: the class name is a buffer that lives for the call; RegisterWindowMessageW
+        // copies the static name it is given.
+        let taskbar = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
+        TASKBAR_MESSAGE.with(|cell| cell.set(taskbar));
+        // SAFETY: every string is a static wide literal; a message-only window has no visible part
+        // and no owner.
+        let hwnd = unsafe {
+            CreateWindowExW(
+                Default::default(),
+                w!("ToastdeckTray"),
+                w!("toastdeck tray"),
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                Some(HWND_MESSAGE),
+                None,
+                Some(instance.into()),
+                None,
+            )?
+        };
+        set_handler(on_command);
+        STATE.with(|cell| cell.set(initial_state()));
+        add_icon(hwnd, &menu::tooltip(0));
+        Ok(Tray { hwnd })
+    }
+
+    /// Stores `state` for the next time the menu opens and updates the tooltip when its text changed.
+    pub fn set_state(&mut self, state: MenuState) {
+        let before = STATE.with(|cell| cell.replace(state));
+        let old_tip = menu::tooltip(before.cards);
+        let new_tip = menu::tooltip(state.cards);
+        if old_tip != new_tip {
+            let data = icon_data(self.hwnd, NIF_TIP, &new_tip);
+            // SAFETY: the data is a local struct that lives for the call. A failed update leaves
+            // the old tooltip, which the app tolerates.
+            let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
+        }
+    }
+
+    /// The window handle as a plain number, for tests and scripts.
+    pub fn hwnd_value(&self) -> isize {
+        self.hwnd.0 as isize
+    }
+}
+
+impl Drop for Tray {
+    fn drop(&mut self) {
+        let data = NOTIFYICONDATAW {
+            cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: self.hwnd,
+            uID: ICON_ID,
+            ..Default::default()
+        };
+        // SAFETY: the data is a local struct that lives for the call; a failed removal only
+        // leaves a stale icon until the shell refreshes its area.
+        let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &data) };
+        HANDLER.with(|slot| {
+            if let Ok(mut slot) = slot.try_borrow_mut() {
+                *slot = None;
+            }
+        });
+        // SAFETY: the window was created by this tray on this thread and is destroyed once.
+        let _ = unsafe { DestroyWindow(self.hwnd) };
+    }
+}
+
+/// The tooltip as UTF-16 units, NUL-terminated and cut at 127 units.
+pub fn tip_units(text: &str) -> [u16; 128] {
+    let mut units = [0u16; 128];
+    // The last slot stays zero, so the tooltip is always terminated.
+    for (slot, unit) in units.iter_mut().take(127).zip(text.encode_utf16()) {
+        *slot = unit;
+    }
+    units
+}
+
+/// The state before the app reports anything: access unknown, no cards.
+fn initial_state() -> MenuState {
+    MenuState {
+        access: CaptureAccess::Unspecified,
+        cards: 0,
+    }
+}
+
+/// Encodes `text` as a NUL-terminated UTF-16 buffer.
+fn wide_nul(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// Stores the callback of this thread's tray. A slot busy inside a message is left unchanged.
+fn set_handler(handler: CommandHandler) {
+    HANDLER.with(|slot| {
+        if let Ok(mut slot) = slot.try_borrow_mut() {
+            *slot = Some(handler);
+        }
+    });
+}
+
+/// Passes a command to the callback on this thread, unless the callback is already running.
+fn dispatch_id(id: u32) {
+    let Some(command) = menu::command_for_id(id) else {
+        return;
+    };
+    HANDLER.with(|slot| {
+        // A command that arrives while the callback runs finds the slot busy and is ignored.
+        if let Ok(mut slot) = slot.try_borrow_mut() {
+            if let Some(handler) = slot.as_mut() {
+                handler(command);
+            }
+        }
+    });
+}
+
+/// The icon: the executable's icon 1 at the small-icon size, or the system application icon.
+/// Returns a null icon only when both fail, and the tray still works without one.
+fn load_icon() -> HICON {
+    // SAFETY: GetModuleHandleW with no name returns the handle of this executable.
+    if let Ok(instance) = unsafe { GetModuleHandleW(None) } {
+        // SAFETY: GetSystemMetrics only reads numbers.
+        let (width, height) =
+            unsafe { (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON)) };
+        // SAFETY: the resource id is passed as an integer resource name, not a pointer to a string.
+        // LR_SHARED keeps the icon owned by the system, so it is never destroyed here.
+        let loaded = unsafe {
+            LoadImageW(
+                Some(instance.into()),
+                PCWSTR(ICON_RESOURCE as *const u16),
+                IMAGE_ICON,
+                width,
+                height,
+                LR_SHARED,
+            )
+        };
+        if let Ok(handle) = loaded {
+            return HICON(handle.0);
+        }
+    }
+    // SAFETY: IDI_APPLICATION is a system icon identifier; no pointer is passed.
+    unsafe { LoadIconW(None, IDI_APPLICATION) }.unwrap_or(HICON(std::ptr::null_mut()))
+}
+
+/// The notification data for the icon with `flags`, the tooltip `tip` and the current icon.
+fn icon_data(hwnd: HWND, flags: NOTIFY_ICON_DATA_FLAGS, tip: &str) -> NOTIFYICONDATAW {
+    NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: hwnd,
+        uID: ICON_ID,
+        uFlags: flags,
+        uCallbackMessage: CALLBACK_MESSAGE,
+        hIcon: load_icon(),
+        szTip: tip_units(tip),
+        ..Default::default()
+    }
+}
+
+/// Adds the icon with the tooltip `tip` and asks for version 4 callbacks. Failures are ignored:
+/// the icon is a convenience.
+fn add_icon(hwnd: HWND, tip: &str) {
+    let mut data = icon_data(hwnd, NIF_MESSAGE | NIF_ICON | NIF_TIP, tip);
+    // SAFETY: the data is a local struct that lives for the call.
+    let _ = unsafe { Shell_NotifyIconW(NIM_ADD, &data) };
+    data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
+    // SAFETY: the data is a local struct that lives for the call.
+    let _ = unsafe { Shell_NotifyIconW(NIM_SETVERSION, &data) };
+}
+
+/// Opens the popup menu at the cursor and runs the chosen command.
+fn show_menu(hwnd: HWND) {
+    let state = STATE.with(|cell| cell.get());
+    // SAFETY: CreatePopupMenu takes no pointers; the menu is destroyed below.
+    let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
+        return;
+    };
+    for item in menu::menu_items(state) {
+        match item {
+            MenuItem::Command { id, label, enabled } => {
+                let flags = if enabled {
+                    MF_STRING
+                } else {
+                    MF_STRING | MF_GRAYED
+                };
+                let text = wide_nul(label);
+                // SAFETY: the label buffer is NUL-terminated and lives for the call.
+                let _ = unsafe { AppendMenuW(menu, flags, id as usize, PCWSTR(text.as_ptr())) };
+            }
+            MenuItem::Separator => {
+                // SAFETY: a separator takes no text, so the null pointer is never read.
+                let _ = unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()) };
+            }
+        }
+    }
+
+    let mut cursor = POINT::default();
+    // SAFETY: the point is a local that lives for the call.
+    let _ = unsafe { GetCursorPos(&mut cursor) };
+    // SAFETY: the window belongs to this tray. Making it foreground lets the menu close when the
+    // user clicks elsewhere; a failure only leaves the menu open until the next click.
+    let _ = unsafe { SetForegroundWindow(hwnd) };
+    // SAFETY: the menu was created above and is destroyed below; TPM_RETURNCMD returns the chosen
+    // identifier instead of posting WM_COMMAND, so nothing is sent to the window twice.
+    let chosen = unsafe {
+        TrackPopupMenu(
+            menu,
+            TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+            cursor.x,
+            cursor.y,
+            None,
+            hwnd,
+            None,
+        )
+    };
+    // SAFETY: the menu is destroyed exactly once, here.
+    let _ = unsafe { DestroyMenu(menu) };
+    // SAFETY: WM_NULL has no effect; posting it makes the menu close properly on the next click.
+    let _ = unsafe { PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0)) };
+    // Zero means no item was chosen, which dispatch_id ignores.
+    dispatch_id(chosen.0 as u32);
+}
+
+/// The window procedure: opens the menu on a tray click and runs commands from it.
+unsafe extern "system" fn tray_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if msg == CALLBACK_MESSAGE {
+        // With version 4 callbacks the event is in the low word of lparam.
+        let event = (lparam.0 as usize & 0xFFFF) as u32;
+        if matches!(event, WM_LBUTTONUP | WM_RBUTTONUP | WM_CONTEXTMENU) {
+            show_menu(hwnd);
+        }
+        return LRESULT(0);
+    }
+    let taskbar = TASKBAR_MESSAGE.with(|cell| cell.get());
+    // Zero means no id was registered; WM_NULL is also zero and must not match.
+    if taskbar != 0 && msg == taskbar {
+        // Explorer was restarted and the icon is gone; add it again.
+        let state = STATE.with(|cell| cell.get());
+        add_icon(hwnd, &menu::tooltip(state.cards));
+        return LRESULT(0);
+    }
+    match msg {
+        WM_COMMAND => {
+            dispatch_id((wparam.0 & 0xFFFF) as u32);
+            LRESULT(0)
+        }
+        WM_DESTROY => LRESULT(0),
+        // SAFETY: the arguments are the ones Windows passed to this procedure.
+        _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    }
+}
+
+/// Registers the window class once per process.
+fn register_class(instance: HMODULE) {
+    static REGISTER: Once = Once::new();
+    REGISTER.call_once(|| {
+        let class = WNDCLASSEXW {
+            cbSize: size_of::<WNDCLASSEXW>() as u32,
+            lpfnWndProc: Some(tray_proc),
+            hInstance: instance.into(),
+            lpszClassName: w!("ToastdeckTray"),
+            ..Default::default()
+        };
+        // SAFETY: the class holds a static procedure and a static name. A failure makes
+        // CreateWindowExW fail, which reports the error to the caller.
+        unsafe { RegisterClassExW(&class) };
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::ffi::c_void;
+    use std::rc::Rc;
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::Shell::{Shell_NotifyIconGetRect, NOTIFYICONIDENTIFIER};
+    use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_COMMAND};
+
+    use crate::model::CaptureAccess;
+    use crate::tray::menu::{self, MenuState, TrayCommand};
+
+    #[test]
+    fn tip_units_is_nul_terminated_and_cut() {
+        let text = "a".repeat(300);
+        let units = tip_units(&text);
+        assert!(units[..127].iter().all(|&unit| unit == u16::from(b'a')));
+        assert_eq!(units[127], 0);
+    }
+
+    #[test]
+    fn tip_units_copies_short_text() {
+        let units = tip_units("toastdeck - 2 notifications");
+        let text = String::from_utf16(&units[..27]).expect("valid UTF-16");
+        assert_eq!(text, "toastdeck - 2 notifications");
+        assert!(units[27..].iter().all(|&unit| unit == 0));
+    }
+
+    #[test]
+    #[ignore = "needs a desktop session"]
+    fn tray_adds_and_removes_its_icon() {
+        let tray = Tray::new(Box::new(|_| {})).expect("tray created");
+        let identifier = NOTIFYICONIDENTIFIER {
+            cbSize: std::mem::size_of::<NOTIFYICONIDENTIFIER>() as u32,
+            hWnd: HWND(tray.hwnd_value() as *mut c_void),
+            uID: ICON_ID,
+            ..Default::default()
+        };
+        // SAFETY: the identifier is a local that lives for the call.
+        let rect = unsafe { Shell_NotifyIconGetRect(&identifier) }.expect("icon has a rectangle");
+        assert!(rect.right > rect.left && rect.bottom > rect.top);
+
+        drop(tray);
+        // SAFETY: the identifier is a local that lives for the call.
+        let gone = unsafe { Shell_NotifyIconGetRect(&identifier) };
+        assert!(
+            gone.is_err(),
+            "the icon is removed when the tray is dropped"
+        );
+    }
+
+    #[test]
+    #[ignore = "needs a desktop session"]
+    fn wm_command_reaches_the_callback() {
+        let seen: Rc<RefCell<Vec<TrayCommand>>> = Rc::new(RefCell::new(Vec::new()));
+        let sink = Rc::clone(&seen);
+        let tray = Tray::new(Box::new(move |command| sink.borrow_mut().push(command)))
+            .expect("tray created");
+        let hwnd = HWND(tray.hwnd_value() as *mut c_void);
+
+        // SAFETY: the window belongs to the tray, which lives until the end of the test.
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_COMMAND,
+                Some(WPARAM(menu::ID_CLEAR_ALL as usize)),
+                Some(LPARAM(0)),
+            )
+        };
+        assert_eq!(*seen.borrow(), vec![TrayCommand::ClearAll]);
+
+        // SAFETY: as above; an identifier the menu does not own must do nothing.
+        unsafe { SendMessageW(hwnd, WM_COMMAND, Some(WPARAM(9999)), Some(LPARAM(0))) };
+        assert_eq!(*seen.borrow(), vec![TrayCommand::ClearAll]);
+    }
+
+    #[test]
+    #[ignore = "needs a desktop session"]
+    fn set_state_updates_the_tooltip_without_error() {
+        let mut tray = Tray::new(Box::new(|_| {})).expect("tray created");
+        tray.set_state(MenuState {
+            access: CaptureAccess::Allowed,
+            cards: 0,
+        });
+        tray.set_state(MenuState {
+            access: CaptureAccess::Allowed,
+            cards: 3,
+        });
+    }
+}

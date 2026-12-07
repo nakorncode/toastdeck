@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [src/tray/mod.rs, src/tray/window.rs, Cargo.toml, Cargo.lock]
 verify: cargo test --locked --lib tray::window:: -- --include-ignored
@@ -15,9 +15,9 @@ test_first: true
 
 ## Acceptance
 
-- [ ] `cargo test --locked --lib tray::window:: -- --include-ignored` passes (the ignored tests need a real desktop session and run here)
-- [ ] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
-- [ ] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
+- [x] `cargo test --locked --lib tray::window:: -- --include-ignored` passes (the ignored tests need a real desktop session and run here)
+- [x] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
+- [x] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
 
 ## Notes
 
@@ -39,4 +39,115 @@ Style references already in the repo: `src/overlay/window.rs` (class registratio
 Tests: pure, always run: `tip_units_is_nul_terminated_and_cut` (a 300-character string fills 127 units then NUL), `tip_units_copies_short_text`. Ignored (`#[ignore = "needs a desktop session"]`): `tray_adds_and_removes_its_icon` (new; `Shell_NotifyIconGetRect` with `NOTIFYICONIDENTIFIER { hWnd, uID: ICON_ID }` returns a non-empty rectangle; after dropping the `Tray` it fails), `wm_command_reaches_the_callback` (callback records commands in an `Rc<RefCell<Vec<_>>>`; `SendMessageW(hwnd, WM_COMMAND, ID_CLEAR_ALL, 0)` leads to `ClearAll`; an unknown id leads to nothing), `set_state_updates_the_tooltip_without_error`. Tests that touch the window run on the test's own thread and are self-contained.
 
 ## Evidence
+
+```text
+$ cargo test --locked --lib tray::window:: -- --include-ignored
+
+running 5 tests
+test tray::window::tests::tip_units_copies_short_text ... FAILED
+test tray::window::tests::tray_adds_and_removes_its_icon ... FAILED
+test tray::window::tests::tip_units_is_nul_terminated_and_cut ... FAILED
+test tray::window::tests::set_state_updates_the_tooltip_without_error ... FAILED
+test tray::window::tests::wm_command_reaches_the_callback ... FAILED
+
+failures:
+
+---- tray::window::tests::tip_units_copies_short_text stdout ----
+
+thread 'tray::window::tests::tip_units_copies_short_text' (20900) panicked at src\tray\window.rs:44:5:
+not yet implemented
+
+---- tray::window::tests::tray_adds_and_removes_its_icon stdout ----
+
+thread 'tray::window::tests::tray_adds_and_removes_its_icon' (23968) panicked at src\tray\window.rs:26:9:
+not yet implemented
+
+---- tray::window::tests::tip_units_is_nul_terminated_and_cut stdout ----
+
+thread 'tray::window::tests::tip_units_is_nul_terminated_and_cut' (22820) panicked at src\tray\window.rs:44:5:
+not yet implemented
+
+---- tray::window::tests::set_state_updates_the_tooltip_without_error stdout ----
+
+thread 'tray::window::tests::set_state_updates_the_tooltip_without_error' (2200) panicked at src\tray\window.rs:26:9:
+not yet implemented
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- tray::window::tests::wm_command_reaches_the_callback stdout ----
+
+thread 'tray::window::tests::wm_command_reaches_the_callback' (22108) panicked at src\tray\window.rs:26:9:
+not yet implemented
+
+
+failures:
+    tray::window::tests::set_state_updates_the_tooltip_without_error
+    tray::window::tests::tip_units_copies_short_text
+    tray::window::tests::tip_units_is_nul_terminated_and_cut
+    tray::window::tests::tray_adds_and_removes_its_icon
+    tray::window::tests::wm_command_reaches_the_callback
+
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 97 filtered out; finished in 0.00s
+
+   Compiling toastdeck v0.1.0 (G:\NakornCode\git\toastdeck\.loom\worktrees\20261207-1221-tray-icon-and-menu)
+warning: field `hwnd` is never read
+  --> src\tray\window.rs:19:5
+   |
+17 | pub struct Tray {
+   |            ---- field in this struct
+18 |     /// The message-only window; destroyed when the tray is dropped.
+19 |     hwnd: HWND,
+   |     ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `toastdeck` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.42s
+     Running unittests src\lib.rs (G:\NakornCode\git\toastdeck\target\debug\deps\toastdeck-98318375a018c1b2.exe)
+error: test failed, to rerun pass `--lib`
+exit 101
+```
+
+```text
+$ cargo test --locked --lib tray::window:: -- --include-ignored
+
+running 5 tests
+test tray::window::tests::tip_units_is_nul_terminated_and_cut ... ok
+test tray::window::tests::tip_units_copies_short_text ... ok
+test tray::window::tests::wm_command_reaches_the_callback ... ok
+test tray::window::tests::set_state_updates_the_tooltip_without_error ... ok
+test tray::window::tests::tray_adds_and_removes_its_icon ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 97 filtered out; finished in 0.02s
+
+   Compiling toastdeck v0.1.0 (G:\NakornCode\git\toastdeck\.loom\worktrees\20261207-1221-tray-icon-and-menu)
+warning: unused import: `std::ffi::c_void`
+ --> src\tray\window.rs:7:5
+  |
+7 | use std::ffi::c_void;
+  |     ^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `toastdeck` (lib test) generated 1 warning (run `cargo fix --lib -p toastdeck --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.50s
+     Running unittests src\lib.rs (G:\NakornCode\git\toastdeck\target\debug\deps\toastdeck-98318375a018c1b2.exe)
+exit 0
+```
+
+```text
+$ cargo test --locked --lib tray::window:: -- --include-ignored
+
+running 5 tests
+test tray::window::tests::tip_units_copies_short_text ... ok
+test tray::window::tests::tip_units_is_nul_terminated_and_cut ... ok
+test tray::window::tests::wm_command_reaches_the_callback ... ok
+test tray::window::tests::set_state_updates_the_tooltip_without_error ... ok
+test tray::window::tests::tray_adds_and_removes_its_icon ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 97 filtered out; finished in 0.02s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running unittests src\lib.rs (G:\NakornCode\git\toastdeck\target\debug\deps\toastdeck-98318375a018c1b2.exe)
+exit 0
+```
 
