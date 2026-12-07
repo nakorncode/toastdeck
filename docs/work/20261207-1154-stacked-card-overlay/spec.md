@@ -27,7 +27,7 @@ Size: full spec, four tasks. They are written for a weaker implementer; every pu
 | D8 | Cards are 380 DIPs wide, laid out in DIPs and scaled to the monitor DPI; the primary monitor work area is used | Per-monitor DPI is already set in the manifest; multi-monitor choice can wait for settings | assistant |
 | D9 | The window is hidden while the deck is empty and shown without taking focus when a card exists | An invisible always-on-top window must not eat the screen | assistant |
 | D10 | A developer flag `--demo` pushes three sample cards at start so the overlay can be seen and tested without real notifications | The e2e script and bug reports need a card on screen on demand | assistant |
-| D11 | `Foundation_Numerics` from the `windows` crate supplies `Vector2`; the separate `windows-numerics` crate is not added | The dependency policy allows the `windows` crate only | docs/decisions/20261207-1129-runtime-dependency-policy.md |
+| D11 | Text is drawn with the rectangle form of Direct2D `DrawText`, because the layout form needs the `windows-numerics` crate, which is not added (the `windows` crate 0.61 has no `Vector2` of its own) | The dependency policy allows the `windows` crate only | docs/decisions/20261207-1129-runtime-dependency-policy.md |
 | D12 | The UI thread owns the window and the deck; the handler of window messages is installed as a thread-local callback, and the capture thread wakes the UI thread with `PostMessageW` through the mailbox waker | The threading decision record; the only global is what Windows forces | docs/decisions/20261207-1139-app-threading-model.md |
 
 Withdrawn: one window per card (flicker, many handles); layout through XAML or a framework (heavy); the sound and tray (later rows).

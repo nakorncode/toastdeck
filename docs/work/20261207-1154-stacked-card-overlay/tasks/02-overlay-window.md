@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [src/overlay/mod.rs, src/overlay/window.rs, Cargo.toml, Cargo.lock]
 verify: cargo test --locked --lib overlay::window:: -- --include-ignored
@@ -15,9 +15,9 @@ test_first: true
 
 ## Acceptance
 
-- [ ] `cargo test --locked --lib overlay::window:: -- --include-ignored` passes (the ignored tests need a real desktop session and run here)
-- [ ] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
-- [ ] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
+- [x] `cargo test --locked --lib overlay::window:: -- --include-ignored` passes (the ignored tests need a real desktop session and run here)
+- [x] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
+- [x] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
 
 ## Notes
 
@@ -38,4 +38,125 @@ Public interface of `src/overlay/window.rs`:
 Tests: pure, run always: `dpi_scale_at_96_is_one`, `dpi_scale_at_144_is_one_and_a_half`, `dpi_scale_of_zero_is_one`, `signed_lparam_coordinates_decode_negative_values` (a pure `fn point_from_lparam(lparam: isize) -> (i32, i32)` using signed 16-bit halves). Ignored (need a desktop; mark `#[ignore = "needs a desktop session"]`): `overlay_shows_and_hides` (new, render 2 toasts, window visible via `IsWindowVisible`, render none, hidden), `hit_test_finds_the_close_button` (render 2 toasts, take the layout's first card close rect centre in pixels, expect `Hit::Close`), `wake_handle_reaches_the_handler` (set a handler recording messages, call `wake`, run a bounded pump with `PeekMessageW` until the handler saw `UiMessage::Wake`, within 2 s). Tests that touch the window run on the test's own thread; keep each test self-contained.
 
 ## Evidence
+
+```text
+$ cargo test --locked --lib overlay::window:: -- --include-ignored
+
+running 7 tests
+test overlay::window::tests::hit_test_finds_the_close_button ... FAILED
+test overlay::window::tests::dpi_scale_at_144_is_one_and_a_half ... FAILED
+test overlay::window::tests::wake_handle_reaches_the_handler ... FAILED
+test overlay::window::tests::overlay_shows_and_hides ... FAILED
+test overlay::window::tests::signed_lparam_coordinates_decode_negative_values ... FAILED
+test overlay::window::tests::dpi_scale_of_zero_is_one ... FAILED
+test overlay::window::tests::dpi_scale_at_96_is_one ... FAILED
+
+failures:
+
+---- overlay::window::tests::hit_test_finds_the_close_button stdout ----
+
+thread 'overlay::window::tests::hit_test_finds_the_close_button' (11796) panicked at src\overlay\window.rs:67:9:
+not yet implemented: create the window and the drawing resources
+
+---- overlay::window::tests::dpi_scale_at_144_is_one_and_a_half stdout ----
+
+thread 'overlay::window::tests::dpi_scale_at_144_is_one_and_a_half' (18052) panicked at src\overlay\window.rs:115:5:
+not yet implemented: divide by 96
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- overlay::window::tests::wake_handle_reaches_the_handler stdout ----
+
+thread 'overlay::window::tests::wake_handle_reaches_the_handler' (4524) panicked at src\overlay\window.rs:99:5:
+not yet implemented: store the handler in the thread-local slot
+
+---- overlay::window::tests::overlay_shows_and_hides stdout ----
+
+thread 'overlay::window::tests::overlay_shows_and_hides' (19652) panicked at src\overlay\window.rs:67:9:
+not yet implemented: create the window and the drawing resources
+
+---- overlay::window::tests::signed_lparam_coordinates_decode_negative_values stdout ----
+
+thread 'overlay::window::tests::signed_lparam_coordinates_decode_negative_values' (24416) panicked at src\overlay\window.rs:121:5:
+not yet implemented: decode the low and high signed 16-bit halves
+
+---- overlay::window::tests::dpi_scale_of_zero_is_one stdout ----
+
+thread 'overlay::window::tests::dpi_scale_of_zero_is_one' (3512) panicked at src\overlay\window.rs:115:5:
+not yet implemented: divide by 96
+
+---- overlay::window::tests::dpi_scale_at_96_is_one stdout ----
+
+thread 'overlay::window::tests::dpi_scale_at_96_is_one' (19612) panicked at src\overlay\window.rs:115:5:
+not yet implemented: divide by 96
+
+
+failures:
+    overlay::window::tests::dpi_scale_at_144_is_one_and_a_half
+    overlay::window::tests::dpi_scale_at_96_is_one
+    overlay::window::tests::dpi_scale_of_zero_is_one
+    overlay::window::tests::hit_test_finds_the_close_button
+    overlay::window::tests::overlay_shows_and_hides
+    overlay::window::tests::signed_lparam_coordinates_decode_negative_values
+    overlay::window::tests::wake_handle_reaches_the_handler
+
+test result: FAILED. 0 passed; 7 failed; 0 ignored; 0 measured; 61 filtered out; finished in 0.00s
+
+   Compiling windows v0.61.3
+   Compiling toastdeck v0.1.0 (G:\NakornCode\git\toastdeck\.loom\worktrees\20261207-1154-stacked-card-overlay)
+warning: field `hwnd` is never read
+  --> src\overlay\window.rs:41:5
+   |
+39 | pub struct WakeHandle {
+   |            ---------- field in this struct
+40 |     /// The window handle as a plain number, so the handle is `Send` and `Sync`.
+41 |     hwnd: isize,
+   |     ^^^^
+   |
+   = note: `WakeHandle` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `toastdeck` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.55s
+     Running unittests src\lib.rs (G:/NakornCode/git/toastdeck/target\debug\deps\toastdeck-150bb3bcd4b82799.exe)
+error: test failed, to rerun pass `--lib`
+exit 101
+```
+
+```text
+$ cargo test --locked --lib overlay::window:: -- --include-ignored
+
+running 7 tests
+test overlay::window::tests::dpi_scale_at_96_is_one ... ok
+test overlay::window::tests::dpi_scale_at_144_is_one_and_a_half ... ok
+test overlay::window::tests::dpi_scale_of_zero_is_one ... ok
+test overlay::window::tests::signed_lparam_coordinates_decode_negative_values ... ok
+test overlay::window::tests::wake_handle_reaches_the_handler ... ok
+test overlay::window::tests::overlay_shows_and_hides ... ok
+test overlay::window::tests::hit_test_finds_the_close_button ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 61 filtered out; finished in 0.33s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src\lib.rs (G:/NakornCode/git/toastdeck/target\debug\deps\toastdeck-150bb3bcd4b82799.exe)
+exit 0
+```
+
+```text
+$ cargo test --locked --lib overlay::window:: -- --include-ignored
+
+running 7 tests
+test overlay::window::tests::dpi_scale_at_144_is_one_and_a_half ... ok
+test overlay::window::tests::dpi_scale_at_96_is_one ... ok
+test overlay::window::tests::dpi_scale_of_zero_is_one ... ok
+test overlay::window::tests::signed_lparam_coordinates_decode_negative_values ... ok
+test overlay::window::tests::hit_test_finds_the_close_button ... ok
+test overlay::window::tests::overlay_shows_and_hides ... ok
+test overlay::window::tests::wake_handle_reaches_the_handler ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 61 filtered out; finished in 0.27s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running unittests src\lib.rs (G:/NakornCode/git/toastdeck/target\debug\deps\toastdeck-150bb3bcd4b82799.exe)
+exit 0
+```
 
