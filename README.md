@@ -4,13 +4,7 @@ Windows shows a toast notification for a few seconds and then it is gone, one at
 
 ## Status
 
-Early development. The repository holds the project skeleton only; the features below are planned, not built. See [docs/ROADMAP.md](docs/ROADMAP.md).
-
-Planned:
-
-- capture Windows toast notifications and keep them as cards on screen
-- a tray icon with settings: start with Windows, how long a card stays (default: until dismissed), sound
-- free notification sounds
+Early development. Toast capture, the card stack, the tray menu with its settings and the notification sounds work; there is no installer or published release yet. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Build
 
