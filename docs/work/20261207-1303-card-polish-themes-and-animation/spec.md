@@ -1,6 +1,6 @@
 ---
 id: 20261207-1303-card-polish-themes-and-animation
-status: active
+status: done
 created: 2026-12-07T13:03:00+07:00
 kind: feature
 ---

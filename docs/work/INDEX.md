@@ -4,6 +4,7 @@
 
 ## Finished
 
+- [Refined cards: light and dark themes, a readable header, spacing and a subtle appear animation](20261207-1303-card-polish-themes-and-animation/report.md)
 - [A set of free notification sounds ships with the app and plays when a card appears](20261207-1254-notification-sounds/report.md)
 - [Settings: start with Windows, high priority, card duration, sound and corner, kept between runs](20261207-1234-settings-in-the-tray-menu/report.md)
 - [A tray icon with a menu to retry capture, clear all cards and quit](20261207-1221-tray-icon-and-menu/report.md)
@@ -18,6 +19,7 @@ None.
 
 ## Proposed decisions
 
+- [Refined cards: light and dark themes, a readable header, spacing and a subtle appear animation](20261207-1303-card-polish-themes-and-animation/spec.md): D3 The look: a rounded card (radius 12) with a thin border and a soft drop shadow, a 3 DIP accent bar in the brand indigo on the left edge, a header drawn on its own rounded backdrop, and a little more air between lines
 - [A set of free notification sounds ships with the app and plays when a card appears](20261207-1254-notification-sounds/spec.md): D1 The app offers eight tones: Acrux, Adara, Altair, Alya, Antares, Argon, Capella and Vega, with Argon as the default
 - [Captured toasts stay on screen as stacked cards in a corner the user picks](20261207-1154-stacked-card-overlay/spec.md): D7 Clicking the close button dismisses the card; clicking elsewhere on a card dismisses it and then tries to open the sending app from its application id
 - [toastdeck.exe carries the toastdeck icon and Windows resources](20261207-1132-brand-icon-set/spec.md): D2 The executable and tray icon use the dark-surface version of the logo (`variant-03-pinned-solid-dark.svg`)
