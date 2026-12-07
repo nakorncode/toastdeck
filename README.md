@@ -44,6 +44,18 @@ toastdeck shows an icon in the notification area. A click on the icon opens its 
 
 Only one copy runs at a time; starting toastdeck while it is already running does nothing.
 
+## Settings
+
+The tray menu has a `Settings` submenu. Each choice takes effect at once and is saved at once:
+
+- `Start with Windows` starts toastdeck when you sign in. It writes the `toastdeck` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, and turning it off removes that value. Default: off.
+- `High priority` raises the priority of the toastdeck process. Default: off.
+- `Card duration` sets how long a card stays before it goes away by itself: 10 seconds, 30 seconds, 1 minute, 5 minutes, or until dismissed. Default: until dismissed.
+- `Play sound` is stored now, but the sound itself is not played yet; it arrives in a later release. Default: on.
+- `Screen corner` sets the corner the cards stack in. Default: bottom right.
+
+The settings are kept in `%APPDATA%\toastdeck\settings.txt`, one `key=value` pair per line, and are read at each start. Set the environment variable `TOASTDECK_SETTINGS_DIR` to another folder to keep the settings there instead; the end-to-end scripts use this so they never change your settings. The `--corner` option sets the corner for that run only and is not saved.
+
 ## Dependencies
 
 toastdeck stays light. The runtime may depend on the `windows` crate only; everything else is the standard library or a small module in this repository. See [the decision record](docs/decisions/20261207-1129-runtime-dependency-policy.md) before adding a dependency.

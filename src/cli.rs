@@ -21,8 +21,8 @@ const DRAIN_INTERVAL: Duration = Duration::from_millis(100);
 pub enum Command {
     /// Start the app.
     Run {
-        /// Corner the overlay sits in.
-        corner: Corner,
+        /// Corner the overlay sits in for this run; `None` when `--corner` is absent, so the saved corner is used.
+        corner: Option<Corner>,
         /// Whether to show the sample cards.
         demo: bool,
     },
@@ -86,10 +86,7 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Command, String>
         }
         Ok(Command::DumpToasts { out })
     } else {
-        Ok(Command::Run {
-            corner: corner.unwrap_or_default(),
-            demo,
-        })
+        Ok(Command::Run { corner, demo })
     }
 }
 
@@ -179,7 +176,7 @@ mod tests {
         assert_eq!(
             parse(args(&[])),
             Ok(Command::Run {
-                corner: Corner::default(),
+                corner: None,
                 demo: false,
             })
         );
@@ -190,7 +187,7 @@ mod tests {
         assert_eq!(
             parse(args(&["--corner", "top-left"])),
             Ok(Command::Run {
-                corner: Corner::TopLeft,
+                corner: Some(Corner::TopLeft),
                 demo: false,
             })
         );
@@ -213,7 +210,7 @@ mod tests {
         assert_eq!(
             parse(args(&["--demo"])),
             Ok(Command::Run {
-                corner: Corner::default(),
+                corner: None,
                 demo: true,
             })
         );
@@ -223,7 +220,7 @@ mod tests {
     #[test]
     fn corner_and_demo_in_any_order() {
         let expected = Ok(Command::Run {
-            corner: Corner::BottomLeft,
+            corner: Some(Corner::BottomLeft),
             demo: true,
         });
         assert_eq!(

@@ -4,11 +4,13 @@ use std::cell::RefCell;
 use std::iter::once;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use windows::core::{w, PCWSTR};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
+use crate::autostart;
 use crate::bus::Mailbox;
 use crate::capture::listener::{read_or_request_access, Capture};
 use crate::deck::Deck;
@@ -16,6 +18,7 @@ use crate::instance;
 use crate::model::{CaptureAccess, Event, Toast};
 use crate::overlay::layout::{Corner, Hit};
 use crate::overlay::window::{self, Overlay, UiMessage};
+use crate::settings::{self, CardDuration, Settings};
 use crate::tray::menu::{MenuState, TrayCommand};
 use crate::tray::window::Tray;
 
@@ -39,6 +42,71 @@ struct App {
     access: CaptureAccess,
     /// The notification-area icon; `None` when the tray could not be created.
     tray: Option<Tray>,
+    /// The settings as last applied; saved after every change made in the tray menu.
+    settings: Settings,
+}
+
+/// What a settings command changed. The caller carries out the side effect of the change.
+#[derive(Debug, PartialEq)]
+pub enum Change {
+    /// Nothing changed.
+    None,
+    /// Start with Windows is now this value.
+    StartWithWindows(bool),
+    /// High priority is now this value.
+    HighPriority(bool),
+    /// Sound is now this value.
+    Sound(bool),
+    /// The card duration is now this choice.
+    Duration(CardDuration),
+    /// The screen corner is now this corner.
+    Corner(Corner),
+}
+
+/// Applies a settings command to `settings` and says what changed. Other commands change nothing.
+pub fn apply_setting(settings: &mut Settings, command: TrayCommand) -> Change {
+    match command {
+        TrayCommand::ToggleStartWithWindows => {
+            settings.start_with_windows = !settings.start_with_windows;
+            Change::StartWithWindows(settings.start_with_windows)
+        }
+        TrayCommand::ToggleHighPriority => {
+            settings.high_priority = !settings.high_priority;
+            Change::HighPriority(settings.high_priority)
+        }
+        TrayCommand::ToggleSound => {
+            settings.sound = !settings.sound;
+            Change::Sound(settings.sound)
+        }
+        TrayCommand::SetDuration(duration) => {
+            if settings.card_duration == duration {
+                Change::None
+            } else {
+                settings.card_duration = duration;
+                Change::Duration(duration)
+            }
+        }
+        TrayCommand::SetCorner(corner) => {
+            if settings.corner == corner {
+                Change::None
+            } else {
+                settings.corner = corner;
+                Change::Corner(corner)
+            }
+        }
+        TrayCommand::RetryAccess | TrayCommand::ClearAll | TrayCommand::Quit => Change::None,
+    }
+}
+
+/// Removes the cards that have stayed longer than the card duration in `settings`, at `now`.
+///
+/// Returns true when at least one card was removed. Nothing happens when the duration is
+/// until dismissed.
+pub fn expire_cards(deck: &mut Deck, settings: &Settings, now: SystemTime) -> bool {
+    match settings.card_duration.limit() {
+        Some(limit) => deck.expire(now, limit) > 0,
+        None => false,
+    }
 }
 
 /// What a click on a card or button asks for.
@@ -190,6 +258,8 @@ pub enum Outcome {
     RetryAccess,
     /// The application should end.
     Quit,
+    /// A settings command, to be applied with [`apply_setting`]; the deck is not touched.
+    Setting(TrayCommand),
 }
 
 /// Applies a tray command to the deck and returns what else it asks for.
@@ -198,21 +268,20 @@ pub fn apply_command(deck: &mut Deck, command: TrayCommand) -> Outcome {
         TrayCommand::ClearAll => Outcome::Changed(deck.dismiss_all() > 0),
         TrayCommand::RetryAccess => Outcome::RetryAccess,
         TrayCommand::Quit => Outcome::Quit,
-        // Settings commands are not applied yet; the wiring task replaces this arm.
         TrayCommand::ToggleStartWithWindows
         | TrayCommand::ToggleHighPriority
         | TrayCommand::ToggleSound
         | TrayCommand::SetDuration(_)
-        | TrayCommand::SetCorner(_) => Outcome::Changed(false),
+        | TrayCommand::SetCorner(_) => Outcome::Setting(command),
     }
 }
 
 /// The tray state for the current capture access and deck.
-pub fn menu_state(access: CaptureAccess, deck: &Deck) -> MenuState {
+pub fn menu_state(access: CaptureAccess, deck: &Deck, settings: Settings) -> MenuState {
     MenuState {
         access,
         cards: deck.len(),
-        settings: crate::settings::Settings::default(),
+        settings,
     }
 }
 
@@ -229,7 +298,7 @@ pub fn access_of(event: &Event) -> Option<CaptureAccess> {
 /// Returns 1 when the overlay window cannot be created, and 0 without starting anything when
 /// another normal start is already running. The capture thread stops when this function
 /// returns. `demo` runs skip the single-instance check.
-pub fn run(corner: Corner, demo: bool) -> i32 {
+pub fn run(corner: Option<Corner>, demo: bool) -> i32 {
     // The guard lives until this function returns, so the name stays taken while the app runs.
     let _guard = if demo {
         None
@@ -240,13 +309,25 @@ pub fn run(corner: Corner, demo: bool) -> i32 {
         }
     };
 
-    let overlay = match Overlay::new(corner) {
+    let loaded = settings::load();
+    // The flag is for this run only and is not saved; the saved corner is the default.
+    let start_corner = corner.unwrap_or(loaded.corner);
+    autostart::apply_priority(loaded.high_priority);
+    if loaded.start_with_windows {
+        // Refreshes the Run value, in case the program moved since it was written.
+        if let Err(error) = autostart::set_enabled(true) {
+            eprintln!("toastdeck: could not refresh start with Windows: {error}");
+        }
+    }
+
+    let mut overlay = match Overlay::new(start_corner) {
         Ok(overlay) => overlay,
         Err(error) => {
             eprintln!("toastdeck: could not create the overlay window: {error}");
             return 1;
         }
     };
+    overlay.set_timer(loaded.card_duration.limit().is_some());
 
     let mailbox: Arc<Mailbox<Event>> = Arc::new(Mailbox::new());
     let wake = overlay.wake_handle();
@@ -267,6 +348,7 @@ pub fn run(corner: Corner, demo: bool) -> i32 {
         pointer: None,
         access: CaptureAccess::Unspecified,
         tray: None,
+        settings: loaded,
     };
     app.overlay.render(app.deck.toasts(), app.hover);
 
@@ -314,7 +396,7 @@ pub fn run(corner: Corner, demo: bool) -> i32 {
 
 /// Tells the tray the card count and capture access, so its tooltip and menu match the app.
 fn sync_tray(app: &mut App) {
-    let state = menu_state(app.access, &app.deck);
+    let state = menu_state(app.access, &app.deck, app.settings);
     if let Some(tray) = app.tray.as_mut() {
         tray.set_state(state);
     }
@@ -330,6 +412,42 @@ fn handle_command(app: &mut App, command: TrayCommand, capture: &Capture) {
         Outcome::Changed(false) => {}
         Outcome::RetryAccess => capture.retry(),
         Outcome::Quit => window::quit(),
+        Outcome::Setting(command) => apply_settings_command(app, command),
+    }
+}
+
+/// Applies a settings command, carries out its side effect, saves the settings and redraws
+/// when the cards or the corner changed. A failed save or autostart change is reported on
+/// stderr and the application goes on.
+fn apply_settings_command(app: &mut App, command: TrayCommand) {
+    let change = apply_setting(&mut app.settings, command);
+    let mut redraw = false;
+    match change {
+        Change::None => return,
+        Change::StartWithWindows(on) => {
+            if let Err(error) = autostart::set_enabled(on) {
+                // The change did not happen, so the setting goes back to its old value.
+                app.settings.start_with_windows = !on;
+                eprintln!("toastdeck: could not change start with Windows: {error}");
+            }
+        }
+        Change::HighPriority(on) => autostart::apply_priority(on),
+        Change::Sound(_) => {}
+        Change::Duration(duration) => {
+            app.overlay.set_timer(duration.limit().is_some());
+            redraw = expire_cards(&mut app.deck, &app.settings, SystemTime::now());
+        }
+        Change::Corner(corner) => {
+            app.overlay.set_corner(corner);
+            redraw = true;
+        }
+    }
+    if let Err(error) = settings::save(&app.settings) {
+        eprintln!("toastdeck: could not save the settings: {error}");
+    }
+    sync_tray(app);
+    if redraw {
+        redraw_after_change(app);
     }
 }
 
@@ -396,7 +514,12 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
         UiMessage::DisplayChanged => {
             redraw_after_change(app);
         }
-        UiMessage::Tick => {}
+        UiMessage::Tick => {
+            if expire_cards(&mut app.deck, &app.settings, SystemTime::now()) {
+                sync_tray(app);
+                redraw_after_change(app);
+            }
+        }
     }
 }
 
@@ -661,22 +784,35 @@ mod tests {
     fn menu_state_counts_the_cards() {
         let mut deck = Deck::new();
         assert_eq!(
-            menu_state(CaptureAccess::Allowed, &deck),
+            menu_state(CaptureAccess::Allowed, &deck, Settings::default()),
             MenuState {
                 access: CaptureAccess::Allowed,
                 cards: 0,
-                settings: crate::settings::Settings::default(),
+                settings: Settings::default(),
             }
         );
         deck.push(app_toast("a", None));
         deck.push(app_toast("b", None));
         assert_eq!(
-            menu_state(CaptureAccess::Denied, &deck),
+            menu_state(CaptureAccess::Denied, &deck, Settings::default()),
             MenuState {
                 access: CaptureAccess::Denied,
                 cards: 2,
-                settings: crate::settings::Settings::default(),
+                settings: Settings::default(),
             }
+        );
+    }
+
+    #[test]
+    fn menu_state_carries_the_settings() {
+        let deck = Deck::new();
+        let settings = Settings {
+            sound: false,
+            ..Settings::default()
+        };
+        assert_eq!(
+            menu_state(CaptureAccess::Allowed, &deck, settings).settings,
+            settings
         );
     }
 
@@ -692,5 +828,149 @@ mod tests {
             .iter()
             .all(|t| t.app_id.is_none() && t.app_name.is_some()));
         assert!(toasts.iter().any(|t| t.body.len() > 150));
+    }
+
+    /// A captured toast received `secs` seconds after the Unix epoch, so no test reads the clock.
+    fn received_at(id: &str, secs: u64) -> Toast {
+        let mut toast = app_toast(id, None);
+        toast.received = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs);
+        toast
+    }
+
+    /// The fixed "now" of the expiry tests, `secs` seconds after the Unix epoch.
+    fn now_at(secs: u64) -> SystemTime {
+        SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs)
+    }
+
+    #[test]
+    fn toggle_start_with_windows_flips_and_reports() {
+        let mut settings = Settings::default();
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::ToggleStartWithWindows),
+            Change::StartWithWindows(true)
+        );
+        assert!(settings.start_with_windows);
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::ToggleStartWithWindows),
+            Change::StartWithWindows(false)
+        );
+        assert!(!settings.start_with_windows);
+    }
+
+    #[test]
+    fn toggle_high_priority_flips_and_reports() {
+        let mut settings = Settings::default();
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::ToggleHighPriority),
+            Change::HighPriority(true)
+        );
+        assert!(settings.high_priority);
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::ToggleHighPriority),
+            Change::HighPriority(false)
+        );
+        assert!(!settings.high_priority);
+    }
+
+    #[test]
+    fn toggle_sound_flips_and_reports() {
+        let mut settings = Settings::default();
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::ToggleSound),
+            Change::Sound(false)
+        );
+        assert!(!settings.sound);
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::ToggleSound),
+            Change::Sound(true)
+        );
+        assert!(settings.sound);
+    }
+
+    #[test]
+    fn set_duration_to_the_same_value_is_none() {
+        let mut settings = Settings::default();
+        assert_eq!(
+            apply_setting(
+                &mut settings,
+                TrayCommand::SetDuration(CardDuration::UntilDismissed)
+            ),
+            Change::None
+        );
+        assert_eq!(settings.card_duration, CardDuration::UntilDismissed);
+    }
+
+    #[test]
+    fn set_duration_changes_and_reports() {
+        let mut settings = Settings::default();
+        assert_eq!(
+            apply_setting(
+                &mut settings,
+                TrayCommand::SetDuration(CardDuration::Minute)
+            ),
+            Change::Duration(CardDuration::Minute)
+        );
+        assert_eq!(settings.card_duration, CardDuration::Minute);
+    }
+
+    #[test]
+    fn set_corner_changes_and_reports() {
+        let mut settings = Settings::default();
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::SetCorner(Corner::TopLeft)),
+            Change::Corner(Corner::TopLeft)
+        );
+        assert_eq!(settings.corner, Corner::TopLeft);
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::SetCorner(Corner::TopLeft)),
+            Change::None
+        );
+    }
+
+    #[test]
+    fn non_settings_commands_change_nothing() {
+        let mut settings = Settings::default();
+        for command in [
+            TrayCommand::RetryAccess,
+            TrayCommand::ClearAll,
+            TrayCommand::Quit,
+        ] {
+            assert_eq!(apply_setting(&mut settings, command), Change::None);
+        }
+        assert_eq!(settings, Settings::default());
+    }
+
+    #[test]
+    fn expire_cards_with_no_limit_keeps_everything() {
+        let mut deck = Deck::new();
+        deck.push(received_at("a", 0));
+        let settings = Settings::default();
+        assert!(!expire_cards(&mut deck, &settings, now_at(1000)));
+        assert_eq!(ids(&deck), ["a"]);
+    }
+
+    #[test]
+    fn expire_cards_removes_old_cards() {
+        let mut deck = Deck::new();
+        deck.push(received_at("old", 0));
+        deck.push(received_at("new", 95));
+        let settings = Settings {
+            card_duration: CardDuration::Seconds10,
+            ..Settings::default()
+        };
+        assert!(expire_cards(&mut deck, &settings, now_at(100)));
+        assert_eq!(ids(&deck), ["new"]);
+    }
+
+    #[test]
+    fn expire_cards_reports_no_change_when_nothing_expired() {
+        let mut deck = Deck::new();
+        deck.push(received_at("a", 95));
+        let settings = Settings {
+            card_duration: CardDuration::Seconds10,
+            ..Settings::default()
+        };
+        assert!(!expire_cards(&mut deck, &settings, now_at(100)));
+        assert_eq!(ids(&deck), ["a"]);
     }
 }

@@ -15,6 +15,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Settings go to a temporary folder, so the owner's real settings file and Run key are never touched.
+$SettingsDir = Join-Path ([System.IO.Path]::GetTempPath()) ('toastdeck-e2e-overlay-' + [guid]::NewGuid().ToString('N'))
+$env:TOASTDECK_SETTINGS_DIR = $SettingsDir
+
 # The window keeps a 16 DIP margin from the work-area edge; allow a few pixels of slack
 # on top of it for rounding at fractional DPI scales.
 $MarginDips = 16
@@ -198,5 +202,6 @@ foreach ($name in $names) {
     }
 }
 
+Remove-Item -LiteralPath $SettingsDir -Recurse -Force -ErrorAction SilentlyContinue
 if ($failed) { exit 1 }
 exit 0
