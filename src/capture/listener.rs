@@ -35,7 +35,7 @@ const SUBSCRIBED_ROUND: Duration = Duration::from_secs(5);
 /// delay for an app that stays light.
 const POLLING_ROUND: Duration = Duration::from_millis(1500);
 /// How long to wait before asking again while access is denied or unspecified,
-/// so a dismissed prompt does not come back every half second. A tray "retry"
+/// so a dismissed prompt does not come back on every polling round. A tray "retry"
 /// skips the wait.
 const RECHECK_ROUND: Duration = Duration::from_secs(30);
 const WAIT_SLICE: Duration = Duration::from_millis(250);

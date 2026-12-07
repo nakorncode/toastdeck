@@ -25,6 +25,7 @@ $SettingsDir = Join-Path ([System.IO.Path]::GetTempPath()) ('toastdeck-e2e-overl
 $MarginDips = 16
 $Slack = 6
 $WindowClass = 'ToastdeckOverlay'
+$TrayClass = 'ToastdeckTray'
 
 $Repo = Split-Path -Parent $PSScriptRoot
 
@@ -66,6 +67,13 @@ public static class ToastdeckNative {
         return bitmap;
     }
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr childAfter, string cls, string title);
+
+    // HWND_MESSAGE is -3: the search covers only message-only windows.
+    public static bool HasMessageWindow(string cls) {
+        return FindWindowExW(new IntPtr(-3), IntPtr.Zero, cls, null) != IntPtr.Zero;
+    }
+
     // Asks the window of this class to close (WM_CLOSE); false when there is none.
     public static bool Close(string cls) {
         IntPtr hwnd = FindWindowW(cls, null);
@@ -93,8 +101,10 @@ function Test-Corner([string]$Name, [string]$Exe) {
     $shot = $null
     try {
         $probe = New-Object -TypeName ToastdeckNative+RECT
-        if ([ToastdeckNative]::FindVisible($WindowClass, [ref]$probe)) {
-            return "FAIL $Name an overlay window is already on screen; stop the running toastdeck first"
+        # The tray window exists even while the overlay is hidden. The cleanup below closes
+        # the overlay by class name, so a running toastdeck must stop the check here.
+        if ([ToastdeckNative]::HasMessageWindow($TrayClass) -or [ToastdeckNative]::FindVisible($WindowClass, [ref]$probe)) {
+            return "FAIL $Name toastdeck is already running; stop it first"
         }
         $process = Start-Process -FilePath $Exe -ArgumentList '--demo', '--corner', $Name -PassThru
         $rect = New-Object -TypeName ToastdeckNative+RECT
