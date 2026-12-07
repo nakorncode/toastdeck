@@ -5,6 +5,7 @@
 use crate::model::CaptureAccess;
 use crate::overlay::layout::Corner;
 use crate::settings::{CardDuration, Settings};
+use crate::sound::Tone;
 
 /// Identifier of the `Retry notification access` menu item.
 pub const ID_RETRY: u32 = 1001;
@@ -22,6 +23,8 @@ pub const ID_SOUND: u32 = 1006;
 pub const ID_DURATION_BASE: u32 = 1100;
 /// Identifier of the first screen corner choice; the choice with index `i` in [`Corner::ALL`] is `ID_CORNER_BASE + i`.
 pub const ID_CORNER_BASE: u32 = 1200;
+/// Identifier of the first sound tone choice; the choice with index `i` in [`Tone::ALL`] is `ID_TONE_BASE + i`.
+pub const ID_TONE_BASE: u32 = 1300;
 
 /// Longest tooltip Windows accepts, in UTF-16 units.
 pub const TOOLTIP_LIMIT: usize = 127;
@@ -45,6 +48,8 @@ pub enum TrayCommand {
     SetDuration(CardDuration),
     /// Choose the screen corner the overlay sits in.
     SetCorner(Corner),
+    /// Choose the sound tone; the tone is previewed as well.
+    SetTone(Tone),
 }
 
 /// Maps a menu identifier to its command; `None` for any identifier this menu does not own.
@@ -58,8 +63,15 @@ pub fn command_for_id(id: u32) -> Option<TrayCommand> {
         ID_SOUND => Some(TrayCommand::ToggleSound),
         _ => duration_for_id(id)
             .map(TrayCommand::SetDuration)
-            .or_else(|| corner_for_id(id).map(TrayCommand::SetCorner)),
+            .or_else(|| corner_for_id(id).map(TrayCommand::SetCorner))
+            .or_else(|| tone_for_id(id).map(TrayCommand::SetTone)),
     }
+}
+
+/// The sound tone whose radio item has identifier `id`, if any.
+fn tone_for_id(id: u32) -> Option<Tone> {
+    let index = id.checked_sub(ID_TONE_BASE)?;
+    Tone::ALL.get(index as usize).copied()
 }
 
 /// The card duration whose radio item has identifier `id`, if any.
@@ -96,6 +108,13 @@ pub fn id_for_command(command: TrayCommand) -> u32 {
                 .position(|candidate| *candidate == corner)
                 .unwrap_or(0);
             ID_CORNER_BASE + index as u32
+        }
+        TrayCommand::SetTone(tone) => {
+            let index = Tone::ALL
+                .iter()
+                .position(|candidate| *candidate == tone)
+                .unwrap_or(0);
+            ID_TONE_BASE + index as u32
         }
     }
 }
@@ -178,7 +197,7 @@ pub fn menu_items(state: MenuState) -> Vec<MenuItem> {
     ]
 }
 
-/// The items of the `Settings` submenu: three check items, a separator and two radio submenus.
+/// The items of the `Settings` submenu: three check items, a tone submenu, a separator and two radio submenus.
 fn settings_items(settings: &Settings) -> Vec<MenuItem> {
     vec![
         MenuItem::Check {
@@ -195,6 +214,10 @@ fn settings_items(settings: &Settings) -> Vec<MenuItem> {
             id: ID_SOUND,
             label: "Play sound",
             checked: settings.sound,
+        },
+        MenuItem::Submenu {
+            label: "Sound tone",
+            items: tone_items(settings.tone),
         },
         MenuItem::Separator,
         MenuItem::Submenu {
@@ -230,6 +253,19 @@ fn corner_items(current: Corner) -> Vec<MenuItem> {
             id: ID_CORNER_BASE + index as u32,
             label: corner_label(*corner),
             selected: *corner == current,
+        })
+        .collect()
+}
+
+/// One radio item per sound tone, in [`Tone::ALL`] order; `current` is selected.
+fn tone_items(current: Tone) -> Vec<MenuItem> {
+    Tone::ALL
+        .iter()
+        .enumerate()
+        .map(|(index, tone)| MenuItem::Radio {
+            id: ID_TONE_BASE + index as u32,
+            label: tone.label(),
+            selected: *tone == current,
         })
         .collect()
 }
@@ -393,7 +429,7 @@ mod tests {
         };
         let items = menu_items(with_settings(settings));
         let entries = submenu(&items, "Settings");
-        assert_eq!(entries.len(), 6);
+        assert_eq!(entries.len(), 7);
         assert_eq!(
             entries[0],
             MenuItem::Check {
@@ -418,21 +454,71 @@ mod tests {
                 checked: false,
             }
         );
-        assert_eq!(entries[3], MenuItem::Separator);
         assert!(matches!(
-            entries[4],
+            entries[3],
+            MenuItem::Submenu {
+                label: "Sound tone",
+                ..
+            }
+        ));
+        assert_eq!(entries[4], MenuItem::Separator);
+        assert!(matches!(
+            entries[5],
             MenuItem::Submenu {
                 label: "Card duration",
                 ..
             }
         ));
         assert!(matches!(
-            entries[5],
+            entries[6],
             MenuItem::Submenu {
                 label: "Screen corner",
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn tone_radio_marks_only_the_current_tone() {
+        for current in Tone::ALL {
+            let settings = Settings {
+                tone: current,
+                ..Settings::default()
+            };
+            let items = menu_items(with_settings(settings));
+            let tones = submenu(submenu(&items, "Settings"), "Sound tone");
+            let labels: Vec<&str> = tones
+                .iter()
+                .filter_map(|item| match item {
+                    MenuItem::Radio { label, .. } => Some(*label),
+                    _ => None,
+                })
+                .collect();
+            let expected: Vec<&str> = Tone::ALL.iter().map(|tone| tone.label()).collect();
+            assert_eq!(labels, expected);
+            let selected: Vec<&str> = tones
+                .iter()
+                .filter_map(|item| match item {
+                    MenuItem::Radio {
+                        label,
+                        selected: true,
+                        ..
+                    } => Some(*label),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(selected, [current.label()], "current {current:?}");
+        }
+    }
+
+    #[test]
+    fn tone_ids_follow_list_order() {
+        assert_eq!(ID_TONE_BASE, 1300);
+        for (index, tone) in Tone::ALL.into_iter().enumerate() {
+            let command = TrayCommand::SetTone(tone);
+            assert_eq!(id_for_command(command), ID_TONE_BASE + index as u32);
+            assert_eq!(command_for_id(id_for_command(command)), Some(command));
+        }
     }
 
     #[test]
@@ -569,12 +655,13 @@ mod tests {
             sound: false,
             card_duration: CardDuration::Minute,
             corner: Corner::TopLeft,
+            tone: Tone::Vega,
         };
         for menu in [state(CaptureAccess::Denied, 0), with_settings(settings)] {
             let mut ids = Vec::new();
             collect_ids(&menu_items(menu), &mut ids);
-            // Retry, clear all, three checks, five durations, four corners and quit.
-            assert_eq!(ids.len(), 15);
+            // Retry, clear all, three checks, five durations, four corners, eight tones and quit.
+            assert_eq!(ids.len(), 23);
             let mut unique = ids.clone();
             unique.sort_unstable();
             unique.dedup();
@@ -587,7 +674,7 @@ mod tests {
 
     #[test]
     fn unknown_id_is_not_a_command() {
-        for id in [0, 1000, 1007, 1099, 1105, 1204, 1300, u32::MAX] {
+        for id in [0, 1000, 1007, 1099, 1105, 1204, 1308, u32::MAX] {
             assert_eq!(command_for_id(id), None, "id {id}");
         }
     }

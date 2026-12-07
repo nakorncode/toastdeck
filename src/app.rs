@@ -19,6 +19,7 @@ use crate::model::{CaptureAccess, Event, Toast};
 use crate::overlay::layout::{Corner, Hit};
 use crate::overlay::window::{self, Overlay, UiMessage};
 use crate::settings::{self, CardDuration, Settings};
+use crate::sound::{self, Tone};
 use crate::tray::menu::{MenuState, TrayCommand};
 use crate::tray::window::Tray;
 
@@ -63,6 +64,8 @@ pub enum Change {
     Duration(CardDuration),
     /// The screen corner is now this corner.
     Corner(Corner),
+    /// The sound tone is now this tone; the caller plays it as a preview.
+    Tone(Tone),
 }
 
 /// Applies a settings command to `settings` and says what changed. Other commands change nothing.
@@ -96,7 +99,23 @@ pub fn apply_setting(settings: &mut Settings, command: TrayCommand) -> Change {
                 Change::Corner(corner)
             }
         }
+        // Choosing the current tone still previews it, so it always counts as a change.
+        TrayCommand::SetTone(tone) => {
+            settings.tone = tone;
+            Change::Tone(tone)
+        }
         TrayCommand::RetryAccess | TrayCommand::ClearAll | TrayCommand::Quit => Change::None,
+    }
+}
+
+/// Whether a drained event should make a new card chime.
+///
+/// Only a sounded push of a card whose id is not already on the deck chimes. Call this before
+/// the event is applied, because the deck is checked as it was.
+pub fn chime_wanted(deck: &Deck, event: &Event) -> bool {
+    match event {
+        Event::Push { toast, sound: true } => deck.get(&toast.id).is_none(),
+        _ => false,
     }
 }
 
@@ -300,7 +319,8 @@ pub fn apply_command(deck: &mut Deck, command: TrayCommand) -> Outcome {
         | TrayCommand::ToggleHighPriority
         | TrayCommand::ToggleSound
         | TrayCommand::SetDuration(_)
-        | TrayCommand::SetCorner(_) => Outcome::Setting(command),
+        | TrayCommand::SetCorner(_)
+        | TrayCommand::SetTone(_) => Outcome::Setting(command),
     }
 }
 
@@ -471,6 +491,7 @@ fn apply_settings_command(app: &mut App, command: TrayCommand) {
         }
         Change::HighPriority(on) => autostart::apply_priority(on),
         Change::Sound(_) => {}
+        Change::Tone(tone) => sound::play(tone),
         Change::Duration(duration) => {
             app.overlay.set_timer(duration.limit().is_some());
             redraw = expire_cards(&mut app.deck, &app.settings, SystemTime::now());
@@ -507,11 +528,14 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
         UiMessage::Wake => {
             let mut changed = false;
             let mut access_seen = false;
+            let mut chime = false;
             for event in mailbox.drain() {
                 if let Some(access) = access_of(&event) {
                     app.access = access;
                     access_seen = true;
                 }
+                // Checked before the event is applied, so the deck still lacks the new card.
+                chime |= chime_wanted(&app.deck, &event);
                 changed |= apply_event(&mut app.deck, event, read_or_request_access);
             }
             if changed || access_seen {
@@ -519,6 +543,10 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
             }
             if changed {
                 redraw_after_change(app);
+            }
+            // One chime per wake-up, however many cards arrived.
+            if chime && app.settings.sound {
+                sound::play(app.settings.tone);
             }
         }
         UiMessage::MouseMove { x, y } => {
@@ -1020,6 +1048,72 @@ mod tests {
             assert_eq!(apply_setting(&mut settings, command), Change::None);
         }
         assert_eq!(settings, Settings::default());
+    }
+
+    #[test]
+    fn set_tone_changes_and_reports() {
+        let mut settings = Settings::default();
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::SetTone(Tone::Capella)),
+            Change::Tone(Tone::Capella)
+        );
+        assert_eq!(settings.tone, Tone::Capella);
+    }
+
+    #[test]
+    fn set_same_tone_still_reports() {
+        let mut settings = Settings::default();
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::SetTone(Tone::Argon)),
+            Change::Tone(Tone::Argon)
+        );
+        assert_eq!(settings.tone, Tone::Argon);
+    }
+
+    #[test]
+    fn new_captured_card_wants_a_chime() {
+        let deck = Deck::new();
+        let event = Event::Push {
+            toast: app_toast("a", None),
+            sound: true,
+        };
+        assert!(chime_wanted(&deck, &event));
+    }
+
+    #[test]
+    fn repeated_card_does_not_chime() {
+        let mut deck = Deck::new();
+        deck.push(app_toast("a", None));
+        let event = Event::Push {
+            toast: app_toast("a", None),
+            sound: true,
+        };
+        assert!(!chime_wanted(&deck, &event));
+    }
+
+    #[test]
+    fn silent_push_does_not_chime() {
+        let deck = Deck::new();
+        let event = Event::Push {
+            toast: app_toast("a", None),
+            sound: false,
+        };
+        assert!(!chime_wanted(&deck, &event));
+    }
+
+    #[test]
+    fn other_events_do_not_chime() {
+        let deck = Deck::new();
+        let (reply, _answer) = mpsc::channel();
+        assert!(!chime_wanted(&deck, &Event::Remove("a".to_string())));
+        assert!(!chime_wanted(&deck, &Event::Access(CaptureAccess::Allowed)));
+        assert!(!chime_wanted(
+            &deck,
+            &Event::AccessRequest {
+                force: false,
+                reply,
+            }
+        ));
     }
 
     #[test]

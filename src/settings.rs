@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::overlay::layout::Corner;
+use crate::sound::Tone;
 
 /// The file name of the settings inside the settings folder.
 pub const SETTINGS_FILE: &str = "settings.txt";
@@ -100,6 +101,8 @@ pub struct Settings {
     pub sound: bool,
     /// The screen corner the overlay sits in.
     pub corner: Corner,
+    /// The tone a new card plays when sound is on.
+    pub tone: Tone,
 }
 
 impl Default for Settings {
@@ -110,6 +113,7 @@ impl Default for Settings {
             card_duration: CardDuration::UntilDismissed,
             sound: true,
             corner: Corner::default(),
+            tone: Tone::default(),
         }
     }
 }
@@ -163,6 +167,11 @@ pub fn parse(text: &str) -> Settings {
                     settings.corner = corner;
                 }
             }
+            "tone" => {
+                if let Some(tone) = Tone::parse(value) {
+                    settings.tone = tone;
+                }
+            }
             _ => {}
         }
     }
@@ -177,12 +186,14 @@ pub fn render(settings: &Settings) -> String {
          high_priority={}\n\
          card_duration={}\n\
          sound={}\n\
-         corner={}\n",
+         corner={}\n\
+         tone={}\n",
         settings.start_with_windows,
         settings.high_priority,
         settings.card_duration.name(),
         settings.sound,
         settings.corner.name(),
+        settings.tone.name(),
     )
 }
 
@@ -280,6 +291,7 @@ mod tests {
             card_duration: CardDuration::Minute,
             sound: false,
             corner: Corner::TopLeft,
+            tone: Tone::Capella,
         }
     }
 
@@ -291,7 +303,26 @@ mod tests {
         assert_eq!(settings.card_duration, CardDuration::UntilDismissed);
         assert!(settings.sound);
         assert_eq!(settings.corner, Corner::BottomRight);
+        assert_eq!(settings.tone, Tone::Argon);
         assert_eq!(CardDuration::default(), CardDuration::UntilDismissed);
+    }
+
+    #[test]
+    fn tone_is_parsed_and_rendered() {
+        let parsed = parse("tone=capella\n");
+        assert_eq!(parsed.tone, Tone::Capella);
+        assert_eq!(parse("tone=VEGA\n").tone, Tone::Vega);
+        let settings = Settings {
+            tone: Tone::Vega,
+            ..Settings::default()
+        };
+        assert!(render(&settings).contains("tone=vega\n"));
+    }
+
+    #[test]
+    fn bad_tone_keeps_the_default() {
+        assert_eq!(parse("tone=bell\n"), Settings::default());
+        assert_eq!(parse("tone=\n"), Settings::default());
     }
 
     #[test]
@@ -307,7 +338,8 @@ mod tests {
              high_priority=true\n\
              card_duration=1m\n\
              sound=false\n\
-             corner=top-left\n"
+             corner=top-left\n\
+             tone=capella\n"
         );
     }
 

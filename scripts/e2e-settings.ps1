@@ -1,5 +1,5 @@
 # End-to-end check of the settings on a real desktop. Run 1 starts toastdeck --demo, chooses
-# sound off, 10 seconds and the top-left corner from the tray menu, reads the settings file,
+# sound off, 10 seconds, the top-left corner and the Capella tone from the tray menu, reads the settings file,
 # checks that the overlay sits at the top-left of the work area, waits for the demo cards to
 # expire, and quits. Run 2 starts toastdeck --demo again with no --corner and checks that the
 # saved corner is used, then quits.
@@ -24,6 +24,9 @@ $IdSound = 1006
 $IdDurationTenSeconds = 1100
 $IdCornerBase = 1200
 $IdCornerTopLeft = $IdCornerBase + 0
+# Tone ids start at 1300 in Tone::ALL order; Capella is the seventh tone (index 6).
+$IdToneBase = 1300
+$IdToneCapella = $IdToneBase + 6
 
 # The window keeps a 16 DIP margin from the work-area edge; allow a few pixels of slack on top
 # of it for rounding at fractional DPI scales (the same rule as e2e-overlay.ps1).
@@ -129,17 +132,18 @@ function Invoke-SettingsCheck([string]$Exe, [string]$SettingsFile) {
         $tray = Wait-Tray $first
         if ($tray -eq 0) { return "FAIL run 1: no window of class $TrayClass within 5 s" }
 
-        Write-Host "run 1: menu sound off ($IdSound), 10 seconds ($IdDurationTenSeconds), top-left ($IdCornerTopLeft)"
+        Write-Host "run 1: menu sound off ($IdSound), 10 seconds ($IdDurationTenSeconds), top-left ($IdCornerTopLeft), Capella tone ($IdToneCapella)"
         [ToastdeckSettingsNative]::Send($tray, $WmCommand, $IdSound)
         [ToastdeckSettingsNative]::Send($tray, $WmCommand, $IdDurationTenSeconds)
         [ToastdeckSettingsNative]::Send($tray, $WmCommand, $IdCornerTopLeft)
+        [ToastdeckSettingsNative]::Send($tray, $WmCommand, $IdToneCapella)
         Start-Sleep -Milliseconds 300
         if ($first.HasExited) { return "FAIL run 1: toastdeck exited with code $($first.ExitCode) after the menu commands" }
 
-        Write-Host 'run 1: the settings file holds the three choices'
+        Write-Host 'run 1: the settings file holds the four choices'
         if (-not (Test-Path -LiteralPath $SettingsFile)) { return "FAIL run 1: no settings file was written to $SettingsFile" }
         $saved = @(Get-Content -LiteralPath $SettingsFile)
-        foreach ($expected in @('sound=false', 'card_duration=10s', 'corner=top-left')) {
+        foreach ($expected in @('sound=false', 'card_duration=10s', 'corner=top-left', 'tone=capella')) {
             if ($saved -notcontains $expected) { return "FAIL run 1: the settings file lacks $expected" }
         }
         if ($saved -contains 'start_with_windows=true') { return 'FAIL run 1: the settings file turns start with Windows on' }

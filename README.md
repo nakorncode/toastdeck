@@ -51,10 +51,19 @@ The tray menu has a `Settings` submenu. Each choice takes effect at once and is 
 - `Start with Windows` starts toastdeck when you sign in. It writes the `toastdeck` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, and turning it off removes that value. Default: off.
 - `High priority` raises the priority of the toastdeck process. Default: off.
 - `Card duration` sets how long a card stays before it goes away by itself: 10 seconds, 30 seconds, 1 minute, 5 minutes, or until dismissed. Default: until dismissed.
-- `Play sound` is stored now, but the sound itself is not played yet; it arrives in a later release. Default: on.
+- `Play sound` plays a chime when a new card arrives. Default: on.
+- `Sound tone` chooses the chime. Choosing a tone plays it once as a preview. Default: Argon.
 - `Screen corner` sets the corner the cards stack in. Default: bottom right.
 
 The settings are kept in `%APPDATA%\toastdeck\settings.txt`, one `key=value` pair per line, and are read at each start. Set the environment variable `TOASTDECK_SETTINGS_DIR` to another folder to keep the settings there instead; the end-to-end scripts use this so they never change your settings. The `--corner` option sets the corner for that run only and is not saved.
+
+## Sounds
+
+toastdeck plays one chime when a new card arrives, if `Play sound` is on. A card that is already on the deck does not chime again. There are eight tones: Acrux, Adara, Altair, Alya, Antares, Argon, Capella and Vega. The default is Argon.
+
+To pick a tone, open the tray menu, choose `Settings` and then `Sound tone`, and click the tone you want. The chosen tone plays once as a preview and is saved. To turn the chime off, choose `Play sound` in the same submenu.
+
+The tones are notification tones from the Android Open Source Project, licensed under the Apache License 2.0. See [assets/sounds/wav/NOTICE.md](assets/sounds/wav/NOTICE.md) for the notice and the licence text.
 
 ## Dependencies
 
