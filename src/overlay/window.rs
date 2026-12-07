@@ -4,12 +4,13 @@
 //! reports what the pointer and the system did as [`UiMessage`] values, and leaves the rest to
 //! the handler installed with [`set_handler`].
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::sync::Once;
+use std::time::Instant;
 
-use windows::core::w;
+use windows::core::{w, BOOL};
 use windows::Win32::Foundation::{
     COLORREF, HMODULE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
 };
@@ -43,13 +44,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
     GetSystemMetrics, KillTimer, PostMessageW, PostQuitMessage, RegisterClassExW, SetTimer,
     ShowWindow, SystemParametersInfoW, TranslateMessage, UpdateLayeredWindow, MA_NOACTIVATE, MSG,
-    SM_CXSCREEN, SM_CYSCREEN, SPI_GETWORKAREA, SW_HIDE, SW_SHOWNOACTIVATE,
-    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, ULW_ALPHA, WM_APP, WM_DESTROY, WM_DISPLAYCHANGE,
-    WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSEXW,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    SM_CXSCREEN, SM_CYSCREEN, SPI_GETCLIENTAREAANIMATION, SPI_GETWORKAREA, SW_HIDE,
+    SW_SHOWNOACTIVATE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, ULW_ALPHA, WM_APP, WM_DESTROY,
+    WM_DISPLAYCHANGE, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_SETTINGCHANGE, WM_TIMER,
+    WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 use super::layout::{self, line_height, CardSize, Corner, Hit};
+use crate::anim::{self, Appear};
 use crate::model::Toast;
 use crate::theme::{self, Palette};
 
@@ -99,6 +101,18 @@ const TIMER_ID: usize = 1;
 /// Interval of the timer in milliseconds.
 const TIMER_INTERVAL_MS: u32 = 1000;
 
+/// Id of the frame timer that delivers [`UiMessage::Frame`] while a card is appearing.
+const FRAME_TIMER_ID: usize = 2;
+
+/// Interval of the frame timer in milliseconds.
+const FRAME_INTERVAL_MS: u32 = 15;
+
+/// The look of a card that has finished appearing: opaque, in its place.
+const FINISHED: anim::Frame = anim::Frame {
+    opacity: 1.0,
+    offset_x: 0.0,
+};
+
 /// Something the window reported to the handler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UiMessage {
@@ -124,6 +138,9 @@ pub enum UiMessage {
     DisplayChanged,
     /// The one-second timer started by [`Overlay::set_timer`] fired.
     Tick,
+    /// The frame timer that a render started while a card was appearing fired; the handler
+    /// should render again, which moves the card on or stops the timer.
+    Frame,
 }
 
 /// A handle that lets another thread wake the UI thread that owns the overlay.
@@ -158,6 +175,10 @@ pub struct Overlay {
     palette: &'static Palette,
     /// Whether the tick timer is running.
     timer: bool,
+    /// The cards that are on screen and when each one started to appear.
+    appear: Appear,
+    /// Whether the frame timer is running; it runs only while a card is appearing.
+    frame_timer: bool,
 }
 
 impl Overlay {
@@ -193,6 +214,8 @@ impl Overlay {
             drawing,
             palette: &theme::DARK,
             timer: false,
+            appear: Appear::default(),
+            frame_timer: false,
         })
     }
 
@@ -209,18 +232,24 @@ impl Overlay {
     }
 
     /// Draws `toasts` (oldest first) with `hover` highlighted, and shows the window; with no
-    /// toasts the window is hidden. A failed draw is skipped and the previous picture stays.
+    /// toasts the window is hidden. A card that was not drawn before fades and slides in, unless
+    /// Windows turns client-area animations off. A failed draw is skipped and the previous picture
+    /// stays.
     pub fn render(&mut self, toasts: &[Toast], hover: Option<Hit>) {
+        let now = Instant::now();
+        let ids: Vec<&str> = toasts.iter().map(|toast| toast.id.as_str()).collect();
+        self.appear.sync(&ids, now, animations_enabled());
         if toasts.is_empty() {
             self.layout = None;
             // SAFETY: the window handle belongs to this overlay for its whole life.
             let _ = unsafe { ShowWindow(self.hwnd, SW_HIDE) };
-            return;
-        }
-        if self.paint(toasts, hover).is_err() {
+        } else if self.paint(toasts, hover, now).is_err() {
             // The picture on screen no longer matches the deck, so clicks must not act on it.
             self.layout = None;
         }
+        // The timer stops only in a render that sees no card appearing, and that render draws
+        // every card in its final place. A frame that the handler dropped is covered by the next one.
+        self.set_frame_timer(self.appear.is_active(now));
     }
 
     /// Starts or stops the one-second timer that delivers [`UiMessage::Tick`]. Calling it with
@@ -239,6 +268,24 @@ impl Overlay {
         // A failure leaves the flag unchanged, so a later call tries again.
         if done {
             self.timer = on;
+        }
+    }
+
+    /// Starts or stops the frame timer that delivers [`UiMessage::Frame`]. Calling it with the
+    /// state the timer is already in does nothing; a failure is ignored and tried again later.
+    fn set_frame_timer(&mut self, on: bool) {
+        if on == self.frame_timer {
+            return;
+        }
+        // SAFETY: the handle belongs to this overlay; the timer takes no pointers.
+        let done = if on {
+            unsafe { SetTimer(Some(self.hwnd), FRAME_TIMER_ID, FRAME_INTERVAL_MS, None) != 0 }
+        } else {
+            // SAFETY: as above.
+            unsafe { KillTimer(Some(self.hwnd), FRAME_TIMER_ID).is_ok() }
+        };
+        if done {
+            self.frame_timer = on;
         }
     }
 
@@ -261,7 +308,12 @@ impl Overlay {
     }
 
     /// Measures, lays out, draws and shows the cards for `toasts`.
-    fn paint(&mut self, toasts: &[Toast], hover: Option<Hit>) -> windows::core::Result<()> {
+    fn paint(
+        &mut self,
+        toasts: &[Toast],
+        hover: Option<Hit>,
+        now: Instant,
+    ) -> windows::core::Result<()> {
         // SAFETY: GetDpiForWindow only reads the window's DPI.
         let scale = dpi_scale(unsafe { GetDpiForWindow(self.hwnd) });
         let work = work_area();
@@ -274,6 +326,12 @@ impl Overlay {
             .collect::<windows::core::Result<Vec<CardText>>>()?;
         let sizes: Vec<CardSize> = texts.iter().map(|text| text.size).collect();
         let picture = layout::stack(&sizes, self.corner, max_height);
+        // Cards slide in from the screen edge of the corner, so the left corners come from the left.
+        let from_left = matches!(self.corner, Corner::TopLeft | Corner::BottomLeft);
+        let frames: Vec<anim::Frame> = toasts
+            .iter()
+            .map(|toast| self.appear.frame(&toast.id, now, from_left))
+            .collect();
 
         let width = layout::scaled(picture.width, scale);
         let height = layout::scaled(picture.height, scale);
@@ -297,7 +355,7 @@ impl Overlay {
             )?;
             self.drawing.target.BeginDraw();
         }
-        self.drawing.draw(&picture, &texts, hover);
+        self.drawing.draw(&picture, &texts, hover, &frames);
         // EndDraw is always called after BeginDraw, even when the drawing reported nothing.
         // SAFETY: EndDraw pairs with the BeginDraw above and takes no tags.
         unsafe { self.drawing.target.EndDraw(None, None)? };
@@ -315,6 +373,11 @@ impl Drop for Overlay {
             // SAFETY: the handle belongs to this overlay; a failure is ignored because the window
             // is destroyed right after and takes its timers with it.
             let _ = unsafe { KillTimer(Some(self.hwnd), TIMER_ID) };
+        }
+        if self.frame_timer {
+            // SAFETY: the handle belongs to this overlay; a failure is ignored because the window
+            // is destroyed right after and takes its timers with it.
+            let _ = unsafe { KillTimer(Some(self.hwnd), FRAME_TIMER_ID) };
         }
         // SAFETY: the window was created by this overlay on this thread and is destroyed once.
         let _ = unsafe { DestroyWindow(self.hwnd) };
@@ -425,6 +488,7 @@ unsafe extern "system" fn window_proc(
         }
         WM_DISPLAYCHANGE | WM_SETTINGCHANGE => UiMessage::DisplayChanged,
         WM_TIMER if wparam.0 == TIMER_ID => UiMessage::Tick,
+        WM_TIMER if wparam.0 == FRAME_TIMER_ID => UiMessage::Frame,
         // The window was closed from outside (WM_CLOSE reaches here through DefWindowProcW),
         // so end the message loop and let the process exit.
         WM_DESTROY => {
@@ -438,6 +502,22 @@ unsafe extern "system" fn window_proc(
     };
     deliver(message);
     LRESULT(0)
+}
+
+/// Whether Windows allows animations in client areas (`SPI_GETCLIENTAREAANIMATION`). The flag
+/// starts as allowed, so a failed read keeps the Windows default.
+fn animations_enabled() -> bool {
+    let mut enabled = BOOL(1);
+    // SAFETY: the buffer is a BOOL that lives for the call, which is the size this action expects.
+    let _ = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some(&mut enabled as *mut BOOL as *mut c_void),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    enabled.as_bool()
 }
 
 /// Registers the window class once per process.
@@ -557,6 +637,29 @@ impl Brushes {
     }
 }
 
+impl Brushes {
+    /// Sets the opacity of every brush; a brush paints with its colour's alpha times this value.
+    fn set_opacity(&self, opacity: f32) {
+        let brushes = [
+            &self.card,
+            &self.card_hover,
+            &self.border,
+            &self.accent,
+            &self.text,
+            &self.muted,
+            &self.header,
+            &self.button,
+            &self.button_hover,
+            &self.close_hover,
+            &self.shadow,
+        ];
+        for brush in brushes {
+            // SAFETY: the brush belongs to this drawing and the value is a plain number.
+            unsafe { brush.SetOpacity(opacity) };
+        }
+    }
+}
+
 /// The Direct2D and DirectWrite objects that draw the window.
 struct Drawing {
     /// The render target that draws into a memory DC.
@@ -567,6 +670,9 @@ struct Drawing {
     palette: &'static Palette,
     /// The brushes.
     brushes: Brushes,
+    /// Horizontal shift in DIPs applied to every rectangle and text box drawn; zero except while a
+    /// card is appearing.
+    shift: Cell<f32>,
     /// Sender line format.
     caption: IDWriteTextFormat,
     /// Title format: bold, one line.
@@ -635,6 +741,7 @@ impl Drawing {
 
         Ok(Drawing {
             target,
+            shift: Cell::new(0.0),
             dwrite,
             palette,
             brushes,
@@ -716,7 +823,13 @@ impl Drawing {
     }
 
     /// Draws the header, the "Clear all" button and every visible card.
-    fn draw(&self, picture: &layout::Layout, texts: &[CardText], hover: Option<Hit>) {
+    fn draw(
+        &self,
+        picture: &layout::Layout,
+        texts: &[CardText],
+        hover: Option<Hit>,
+        frames: &[anim::Frame],
+    ) {
         // SAFETY: called between BeginDraw and EndDraw; the colour is a local value.
         unsafe {
             self.target.Clear(Some(&D2D1_COLOR_F {
@@ -753,6 +866,7 @@ impl Drawing {
             let Some(text) = texts.get(index) else {
                 continue;
             };
+            self.set_card_frame(frames.get(index).copied().unwrap_or(FINISHED));
             let hovered = matches!(hover, Some(Hit::Card(i)) | Some(Hit::Close(i)) if i == index);
             let fill = if hovered {
                 &self.brushes.card_hover
@@ -812,7 +926,22 @@ impl Drawing {
                 self.fill(close, radius, &self.brushes.close_hover);
             }
             self.text(&glyph, &self.close, d2d(close), &self.brushes.text);
+            self.set_card_frame(FINISHED);
         }
+    }
+
+    /// Moves and fades what is drawn after this call, until the next call: the horizontal offset
+    /// shifts every rectangle and text box, and the opacity applies to every brush.
+    fn set_card_frame(&self, frame: anim::Frame) {
+        self.shift.set(frame.offset_x);
+        self.brushes.set_opacity(frame.opacity);
+    }
+
+    /// Moves a rectangle by the current horizontal shift.
+    fn shifted(&self, mut bounds: D2D_RECT_F) -> D2D_RECT_F {
+        bounds.left += self.shift.get();
+        bounds.right += self.shift.get();
+        bounds
     }
 
     /// Draws a soft shadow under a rounded rectangle: `SHADOW_LAYERS` rounded rectangles, each
@@ -820,7 +949,7 @@ impl Drawing {
     fn shadow(&self, rect: layout::Rect, radius: f32) {
         for layer in 1..=SHADOW_LAYERS {
             let grow = SHADOW_STEP * layer as f32;
-            let mut bounds = d2d(rect);
+            let mut bounds = self.shifted(d2d(rect));
             bounds.left -= grow;
             bounds.right += grow;
             bounds.top += SHADOW_OFFSET - grow;
@@ -852,7 +981,7 @@ impl Drawing {
     /// Fills a rounded rectangle.
     fn fill(&self, rect: layout::Rect, radius: f32, brush: &ID2D1SolidColorBrush) {
         let rounded = D2D1_ROUNDED_RECT {
-            rect: d2d(rect),
+            rect: self.shifted(d2d(rect)),
             radiusX: radius,
             radiusY: radius,
         };
@@ -863,7 +992,7 @@ impl Drawing {
     /// Draws the outline of a rounded rectangle, kept inside the rectangle's bounds.
     fn outline(&self, rect: layout::Rect, radius: f32, brush: &ID2D1SolidColorBrush) {
         let inset = BORDER_WIDTH / 2.0;
-        let mut bounds = d2d(rect);
+        let mut bounds = self.shifted(d2d(rect));
         bounds.left += inset;
         bounds.top += inset;
         bounds.right -= inset;
@@ -892,6 +1021,7 @@ impl Drawing {
         bounds: D2D_RECT_F,
         brush: &ID2D1SolidColorBrush,
     ) {
+        let bounds = self.shifted(bounds);
         // SAFETY: called between BeginDraw and EndDraw; the text and the rectangle are valid
         // for the call. Grayscale text is used because the target is a transparent bitmap.
         unsafe {
@@ -1261,6 +1391,44 @@ mod tests {
         overlay.render(&sample_toasts(), None);
         let after = window_rect(&overlay);
         assert_ne!(after.left, before.left, "the left edge did not move");
+    }
+
+    #[test]
+    #[ignore = "needs a desktop session"]
+    fn animation_timer_stops_when_cards_are_still() {
+        let frames = Rc::new(RefCell::new(0u32));
+        let sink = Rc::clone(&frames);
+        set_handler(Box::new(move |message| {
+            if message == UiMessage::Frame {
+                *sink.borrow_mut() += 1;
+            }
+        }));
+        let mut overlay = Overlay::new(Corner::BottomRight).expect("overlay created");
+        overlay.render(&sample_toasts(), None);
+        // Redraw on every frame while the card is appearing, as the app does.
+        let mut seen = 0;
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_millis(400) {
+            pump_once();
+            let now_seen = *frames.borrow();
+            if now_seen > seen {
+                seen = now_seen;
+                overlay.render(&sample_toasts(), None);
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(seen > 0, "no Frame arrived while the card was appearing");
+        let settled = *frames.borrow();
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_millis(600) {
+            pump_once();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            *frames.borrow(),
+            settled,
+            "Frame kept arriving after the cards settled"
+        );
     }
 
     #[test]

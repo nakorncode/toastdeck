@@ -50,6 +50,7 @@ Tasks run one after another: 01 theme module and setting, 02 card look, 03 appea
 
 - Shadows drawn as stacked translucent rounded rectangles may look banded at high DPI; the screenshots settle it.
 - Only the lead's look at screenshots checks the appearance; the owner has the last word.
+- Idle processor use found during this item came from capture polling (Windows sends no change event to an unpackaged program): 844 ms per 20 s of a release build at 500 ms polling, 359 ms at 1.5 s. The interval was raised to 1.5 s; D6 is about the animation timer, which stops.
 
 ## Provenance
 

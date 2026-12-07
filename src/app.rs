@@ -601,6 +601,9 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
         UiMessage::DisplayChanged => {
             redraw_after_change(app);
         }
+        UiMessage::Frame => {
+            app.overlay.render(app.deck.toasts(), app.hover);
+        }
         UiMessage::Tick => {
             if expire_cards(&mut app.deck, &app.settings, SystemTime::now()) {
                 sync_tray(app);
