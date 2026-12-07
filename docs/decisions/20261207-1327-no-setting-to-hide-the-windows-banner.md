@@ -34,4 +34,5 @@ Rejected:
 Later work must not write under the Windows notification registry keys without replacing this
 decision. A new record is due when Microsoft documents a way, or when a test on an agreed machine
 shows that a per-app route is safe and reversible. A user who wants no banner for an app can turn it
-off in the Windows notification settings.
+off in the Windows notification settings; whether toastdeck still shows a card for that app is
+untested.

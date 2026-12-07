@@ -30,6 +30,8 @@ was found, and neither has been shown here to hide banners while the listener ke
 | An unpackaged program can list notifications on Windows 11 build 26300 | verified | `scripts/e2e-capture.ps1`, which passes in this repository |
 | Reading the focus state is open to apps; starting or ending a focus session needs an unlock token from Microsoft | verified | https://learn.microsoft.com/en-us/uwp/api/windows.ui.shell.focussessionmanager |
 | The notification entries of the policy CSP that were read contain none that hides banners | verified | https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-notifications |
+| Windows Settings lets the user turn off notification banners for each app | verified | https://support.microsoft.com/windows/feeca47f-0baf-5680-16f0-8801db1a8466 |
+| The listener still receives the notifications of an app whose banners the user turned off | unverified | Turning one app's banners off and listing its notifications would settle it |
 | The full set of Group Policy templates contains no setting that hides banners only | unverified | Reading every ADMX notification setting would settle it |
 | The per-app registry values `ShowBanner`, `Enabled` and `ShowInActionCenter` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings` are undocumented | unverified | No Microsoft page was found; a Microsoft page would settle it |
 | `ShowBanner` set to 0 for an app hides its banner and the listener still receives the notification | unverified | A test on a machine whose owner agrees would settle it |
