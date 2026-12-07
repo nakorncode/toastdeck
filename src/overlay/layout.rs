@@ -10,7 +10,9 @@ pub const PAD: i32 = 12;
 /// Space between cards, and between the header and the first card.
 pub const GAP: i32 = 10;
 /// Inner padding of a card on each side.
-pub const CARD_PAD: i32 = 12;
+pub const CARD_PAD: i32 = 14;
+/// Extra space the card text keeps from its padding, so it clears the accent bar on the left edge.
+pub const ACCENT_ROOM: i32 = 6;
 /// Side length of the square close button.
 pub const CLOSE_SIZE: i32 = 24;
 /// Distance of the close button from the card's top and right edges.
@@ -22,7 +24,7 @@ pub const CLEAR_WIDTH: i32 = 88;
 /// Distance between the window and the work-area edge it sits in.
 pub const MARGIN: i32 = 16;
 /// Space between two text lines inside a card.
-pub const LINE_GAP: i32 = 2;
+pub const LINE_GAP: i32 = 3;
 
 /// Font size of the sender line in points.
 pub const CAPTION_FONT: f32 = 11.0;
@@ -40,9 +42,9 @@ pub fn line_height(font: f32) -> f32 {
     font * LINE_FACTOR
 }
 
-/// Width available for card text, after padding, the close button and its inset.
+/// Width available for card text, after padding, the accent room, the close button and its inset.
 pub fn text_width() -> i32 {
-    OVERLAY_WIDTH - 2 * PAD - 2 * CARD_PAD - CLOSE_SIZE - CLOSE_INSET
+    OVERLAY_WIDTH - 2 * PAD - 2 * CARD_PAD - ACCENT_ROOM - CLOSE_SIZE - CLOSE_INSET
 }
 
 /// A rectangle in DIPs; the left and top edges are inside it, the right and bottom are not.
@@ -300,7 +302,7 @@ pub fn scaled(value: i32, scale: f32) -> i32 {
 mod tests {
     use super::*;
 
-    /// A card with one title line of 20 DIPs; its height is 2*CARD_PAD + 20 = 44.
+    /// A card with one title line of 20 DIPs; its height is 2*CARD_PAD + 20 = 48.
     fn title_card() -> CardSize {
         CardSize {
             caption: 0.0,
@@ -411,7 +413,7 @@ mod tests {
         assert_eq!(order, vec![2, 1, 0]);
         // The first card starts under the header: PAD + HEADER_HEIGHT + GAP = 50.
         let tops: Vec<i32> = layout.cards.iter().map(|(_, rect)| rect.top).collect();
-        assert_eq!(tops, vec![50, 104, 158]);
+        assert_eq!(tops, vec![50, 108, 166]);
         assert_eq!(layout.cards[0].1.left, PAD);
         assert_eq!(layout.cards[0].1.width, OVERLAY_WIDTH - 2 * PAD);
     }
@@ -423,13 +425,13 @@ mod tests {
         let order: Vec<usize> = layout.cards.iter().map(|(index, _)| *index).collect();
         assert_eq!(order, vec![0, 1, 2]);
         let tops: Vec<i32> = layout.cards.iter().map(|(_, rect)| rect.top).collect();
-        assert_eq!(tops, vec![50, 104, 158]);
+        assert_eq!(tops, vec![50, 108, 166]);
     }
 
     #[test]
     fn stack_keeps_newest_when_room_runs_out() {
-        // Three cards end at 50 + 3*44 + 2*10 = 202; with PAD that is 214 <= 230.
-        // Four would end at 256, which with PAD is 268 and does not fit.
+        // Three cards end at 50 + 3*48 + 2*10 = 214; with PAD that is 226 <= 230.
+        // Four would end at 272, which with PAD is 284 and does not fit.
         let sizes = [
             title_card(),
             title_card(),
@@ -471,8 +473,8 @@ mod tests {
     #[test]
     fn height_ends_with_padding() {
         let layout = stack(&[title_card()], Corner::TopLeft, 1000);
-        // The single card runs from 50 to 94; the window adds PAD below it.
-        assert_eq!(layout.height, 94 + PAD);
+        // The single card runs from 50 to 98; the window adds PAD below it.
+        assert_eq!(layout.height, 98 + PAD);
         let (_, last) = layout.cards[layout.cards.len() - 1];
         assert_eq!(layout.height, last.top + last.height + PAD);
     }
@@ -554,6 +556,20 @@ mod tests {
             window_origin(Corner::BottomRight, work, w, h, m),
             (704, 634)
         );
+    }
+
+    #[test]
+    fn text_width_leaves_room_for_the_accent_bar() {
+        // The text starts ACCENT_ROOM past the padding, so the width gives that room back.
+        assert_eq!(
+            text_width(),
+            OVERLAY_WIDTH - 2 * PAD - 2 * CARD_PAD - ACCENT_ROOM - CLOSE_SIZE - CLOSE_INSET
+        );
+        assert_eq!(text_width(), 290);
+        // The text ends before the close button, measured from the card's left edge.
+        let card_width = OVERLAY_WIDTH - 2 * PAD;
+        let text_right = CARD_PAD + ACCENT_ROOM + text_width();
+        assert!(text_right <= card_width - CLOSE_INSET - CLOSE_SIZE);
     }
 
     #[test]

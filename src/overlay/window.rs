@@ -51,31 +51,30 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use super::layout::{self, line_height, CardSize, Corner, Hit};
 use crate::model::Toast;
-
-// Colours are RGBA with each channel from 0.0 to 1.0. They are named here so a later task can
-// theme the overlay in one place.
-
-/// Fill of a card.
-const CARD_COLOUR: [f32; 4] = [0.12, 0.16, 0.22, 0.94];
-/// Fill of a card under the pointer.
-const CARD_HOVER_COLOUR: [f32; 4] = [0.17, 0.22, 0.31, 0.97];
-/// Thin border around a card.
-const CARD_BORDER_COLOUR: [f32; 4] = [0.30, 0.36, 0.46, 1.0];
-/// Main text: titles, bodies, the header and button labels.
-const TEXT_COLOUR: [f32; 4] = [0.97, 0.98, 0.99, 1.0];
-/// Secondary text: the sender line.
-const MUTED_COLOUR: [f32; 4] = [0.62, 0.68, 0.76, 1.0];
-/// Fill of the "Clear all" button.
-const BUTTON_COLOUR: [f32; 4] = [0.22, 0.27, 0.35, 0.96];
-/// Fill of the "Clear all" button under the pointer.
-const BUTTON_HOVER_COLOUR: [f32; 4] = [0.30, 0.36, 0.46, 0.98];
-/// Disc behind a close glyph under the pointer.
-const CLOSE_HOVER_COLOUR: [f32; 4] = [1.0, 1.0, 1.0, 0.20];
+use crate::theme::{self, Palette};
 
 /// Corner radius of a card in DIPs.
-const CARD_RADIUS: f32 = 10.0;
+const CARD_RADIUS: f32 = 12.0;
+/// Corner radius of the header backdrop in DIPs.
+const HEADER_RADIUS: f32 = 10.0;
 /// Corner radius of the "Clear all" button in DIPs.
 const BUTTON_RADIUS: f32 = 8.0;
+/// Width of the accent bar on the left edge of a card in DIPs.
+const ACCENT_WIDTH: i32 = 3;
+/// Distance of the accent bar from the card's left edge in DIPs.
+const ACCENT_INSET: i32 = 4;
+/// Distance of the accent bar from the card's top and bottom edges in DIPs.
+const ACCENT_MARGIN: i32 = 12;
+/// Left padding of the header count text in DIPs.
+const HEADER_TEXT_PAD: f32 = 10.0;
+/// Number of shadow layers under a card or the header.
+const SHADOW_LAYERS: i32 = 4;
+/// Growth of each shadow layer on every side, per layer, in DIPs.
+const SHADOW_STEP: f32 = 1.5;
+/// Downward offset of a shadow in DIPs.
+const SHADOW_OFFSET: f32 = 2.0;
+/// Share of the palette shadow's alpha that each shadow layer uses.
+const SHADOW_LAYER_ALPHA: f32 = 0.25;
 /// Width of the card border in DIPs.
 const BORDER_WIDTH: f32 = 1.0;
 /// Font size of the header row in points.
@@ -155,15 +154,17 @@ pub struct Overlay {
     layout: Option<layout::Layout>,
     /// The drawing objects; they do not depend on the window.
     drawing: Drawing,
+    /// The palette the next render draws with.
+    palette: &'static Palette,
     /// Whether the tick timer is running.
     timer: bool,
 }
 
 impl Overlay {
-    /// Creates the hidden overlay window and its drawing resources.
+    /// Creates the hidden overlay window and its drawing resources, drawing with the dark palette.
     pub fn new(corner: Corner) -> windows::core::Result<Overlay> {
         // The drawing objects come first: if one fails, no window has been created yet.
-        let drawing = Drawing::new()?;
+        let drawing = Drawing::new(&theme::DARK)?;
         // SAFETY: GetModuleHandleW with no name returns the handle of this executable.
         let instance = unsafe { GetModuleHandleW(None)? };
         register_class(instance);
@@ -190,6 +191,7 @@ impl Overlay {
             scale: 1.0,
             layout: None,
             drawing,
+            palette: &theme::DARK,
             timer: false,
         })
     }
@@ -245,6 +247,11 @@ impl Overlay {
         self.corner = corner;
     }
 
+    /// Sets the palette the next [`Overlay::render`] draws with. It does not redraw.
+    pub fn set_palette(&mut self, palette: &'static Palette) {
+        self.palette = palette;
+    }
+
     /// Finds what is at the client pixel (`x`, `y`) of the last render.
     pub fn hit_test(&self, x: i32, y: i32) -> Option<Hit> {
         // Pixels to DIPs; the flooring keeps a point on the same DIP it was drawn on.
@@ -273,6 +280,7 @@ impl Overlay {
         let margin = layout::scaled(layout::MARGIN, scale);
         let (x, y) = layout::window_origin(self.corner, work, width, height, margin);
 
+        self.drawing.apply_palette(self.palette)?;
         let canvas = Canvas::new(width, height)?;
         // SAFETY: the target is a DC render target created by this overlay; its DPI is set
         // before the bind and the calls below are paired with BeginDraw and EndDraw.
@@ -503,7 +511,7 @@ struct CardText {
     size: CardSize,
 }
 
-/// The solid brushes the overlay draws with.
+/// The solid brushes the overlay draws with, made from one palette.
 struct Brushes {
     /// Fill of a card.
     card: ID2D1SolidColorBrush,
@@ -511,16 +519,42 @@ struct Brushes {
     card_hover: ID2D1SolidColorBrush,
     /// Border of a card.
     border: ID2D1SolidColorBrush,
+    /// Accent bar on the left edge of a card.
+    accent: ID2D1SolidColorBrush,
     /// Main text.
     text: ID2D1SolidColorBrush,
     /// Sender line.
     muted: ID2D1SolidColorBrush,
+    /// Fill of the header backdrop.
+    header: ID2D1SolidColorBrush,
     /// Fill of the "Clear all" button.
     button: ID2D1SolidColorBrush,
     /// Fill of the "Clear all" button under the pointer.
     button_hover: ID2D1SolidColorBrush,
     /// Disc behind a close glyph under the pointer.
     close_hover: ID2D1SolidColorBrush,
+    /// One shadow layer: the palette shadow at `SHADOW_LAYER_ALPHA` of its alpha.
+    shadow: ID2D1SolidColorBrush,
+}
+
+impl Brushes {
+    /// Creates every brush from `palette`.
+    fn new(target: &ID2D1DCRenderTarget, palette: &Palette) -> windows::core::Result<Brushes> {
+        let [red, green, blue, alpha] = palette.shadow;
+        Ok(Brushes {
+            card: solid(target, palette.card)?,
+            card_hover: solid(target, palette.card_hover)?,
+            border: solid(target, palette.border)?,
+            accent: solid(target, palette.accent)?,
+            text: solid(target, palette.text)?,
+            muted: solid(target, palette.muted)?,
+            header: solid(target, palette.header)?,
+            button: solid(target, palette.button)?,
+            button_hover: solid(target, palette.button_hover)?,
+            close_hover: solid(target, palette.close_hover)?,
+            shadow: solid(target, [red, green, blue, alpha * SHADOW_LAYER_ALPHA])?,
+        })
+    }
 }
 
 /// The Direct2D and DirectWrite objects that draw the window.
@@ -529,6 +563,8 @@ struct Drawing {
     target: ID2D1DCRenderTarget,
     /// The DirectWrite factory used for measuring and trimming text.
     dwrite: IDWriteFactory,
+    /// The palette the brushes were made from.
+    palette: &'static Palette,
     /// The brushes.
     brushes: Brushes,
     /// Sender line format.
@@ -546,8 +582,8 @@ struct Drawing {
 }
 
 impl Drawing {
-    /// Creates the render target, the brushes and the text formats.
-    fn new() -> windows::core::Result<Drawing> {
+    /// Creates the render target, the brushes made from `palette`, and the text formats.
+    fn new(palette: &'static Palette) -> windows::core::Result<Drawing> {
         let factory: ID2D1Factory =
             // SAFETY: no pointers are passed; the factory is single threaded and stays here.
             unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)? };
@@ -567,16 +603,7 @@ impl Drawing {
         // SAFETY: the factory request takes no pointers.
         let dwrite: IDWriteFactory = unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)? };
 
-        let brushes = Brushes {
-            card: solid(&target, CARD_COLOUR)?,
-            card_hover: solid(&target, CARD_HOVER_COLOUR)?,
-            border: solid(&target, CARD_BORDER_COLOUR)?,
-            text: solid(&target, TEXT_COLOUR)?,
-            muted: solid(&target, MUTED_COLOUR)?,
-            button: solid(&target, BUTTON_COLOUR)?,
-            button_hover: solid(&target, BUTTON_HOVER_COLOUR)?,
-            close_hover: solid(&target, CLOSE_HOVER_COLOUR)?,
-        };
+        let brushes = Brushes::new(&target, palette)?;
 
         let caption = text_format(&dwrite, layout::CAPTION_FONT, DWRITE_FONT_WEIGHT_NORMAL)?;
         single_line(&dwrite, &caption)?;
@@ -609,6 +636,7 @@ impl Drawing {
         Ok(Drawing {
             target,
             dwrite,
+            palette,
             brushes,
             caption,
             title,
@@ -617,6 +645,16 @@ impl Drawing {
             button,
             close,
         })
+    }
+
+    /// Rebuilds the brushes when `palette` is not the one they were made from.
+    fn apply_palette(&mut self, palette: &'static Palette) -> windows::core::Result<()> {
+        if self.palette == palette {
+            return Ok(());
+        }
+        self.brushes = Brushes::new(&self.target, palette)?;
+        self.palette = palette;
+        Ok(())
     }
 
     /// Converts a toast to card text and measures its lines.
@@ -690,8 +728,12 @@ impl Drawing {
         }
 
         if let (Some(header), Some(clear)) = (picture.header, picture.clear) {
+            self.shadow(header, HEADER_RADIUS);
+            self.fill(header, HEADER_RADIUS, &self.brushes.header);
             let label = wide(&header_text(texts.len()));
-            self.text(&label, &self.header, d2d(header), &self.brushes.text);
+            let mut count = d2d(header);
+            count.left += HEADER_TEXT_PAD;
+            self.text(&label, &self.header, count, &self.brushes.text);
             let fill = if hover == Some(Hit::ClearAll) {
                 &self.brushes.button_hover
             } else {
@@ -717,10 +759,12 @@ impl Drawing {
             } else {
                 &self.brushes.card
             };
+            self.shadow(rect, CARD_RADIUS);
             self.fill(rect, CARD_RADIUS, fill);
             self.outline(rect, CARD_RADIUS, &self.brushes.border);
+            self.accent(rect);
 
-            let left = (rect.left + layout::CARD_PAD) as f32;
+            let left = (rect.left + layout::CARD_PAD + layout::ACCENT_ROOM) as f32;
             let mut top = (rect.top + layout::CARD_PAD) as f32;
             let width = layout::text_width() as f32;
             let lines = [
@@ -769,6 +813,40 @@ impl Drawing {
             }
             self.text(&glyph, &self.close, d2d(close), &self.brushes.text);
         }
+    }
+
+    /// Draws a soft shadow under a rounded rectangle: `SHADOW_LAYERS` rounded rectangles, each
+    /// growing by `SHADOW_STEP` per layer and sitting `SHADOW_OFFSET` lower, drawn smallest first.
+    fn shadow(&self, rect: layout::Rect, radius: f32) {
+        for layer in 1..=SHADOW_LAYERS {
+            let grow = SHADOW_STEP * layer as f32;
+            let mut bounds = d2d(rect);
+            bounds.left -= grow;
+            bounds.right += grow;
+            bounds.top += SHADOW_OFFSET - grow;
+            bounds.bottom += SHADOW_OFFSET + grow;
+            let rounded = D2D1_ROUNDED_RECT {
+                rect: bounds,
+                radiusX: radius + grow,
+                radiusY: radius + grow,
+            };
+            // SAFETY: called between BeginDraw and EndDraw; the rounded rectangle is a local.
+            unsafe {
+                self.target
+                    .FillRoundedRectangle(&rounded, &self.brushes.shadow)
+            };
+        }
+    }
+
+    /// Draws the accent bar inside the left edge of a card, with rounded ends.
+    fn accent(&self, card: layout::Rect) {
+        let bar = layout::Rect {
+            left: card.left + ACCENT_INSET,
+            top: card.top + ACCENT_MARGIN,
+            width: ACCENT_WIDTH,
+            height: card.height - 2 * ACCENT_MARGIN,
+        };
+        self.fill(bar, ACCENT_WIDTH as f32 / 2.0, &self.brushes.accent);
     }
 
     /// Fills a rounded rectangle.
