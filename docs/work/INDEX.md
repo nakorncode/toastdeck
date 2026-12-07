@@ -4,7 +4,7 @@
 
 ## Finished
 
-None.
+- [toastdeck builds as a light Rust project with CI, a license and a README](20261207-1129-rust-project-skeleton/report.md)
 
 ## Needs a person
 

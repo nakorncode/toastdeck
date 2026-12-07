@@ -1,6 +1,6 @@
 ---
 id: 20261207-1129-rust-project-skeleton
-status: active
+status: done
 created: 2026-12-07T11:29:19+07:00
 kind: feature
 ---
@@ -30,12 +30,12 @@ Withdrawn: a Cargo workspace (no second crate yet), a third-party CI cache actio
 
 ## Acceptance
 
-- [ ] `cargo test --locked` passes, including the smoke test in `tests/smoke.rs`
-- [ ] `cargo fmt --all --check` and `cargo clippy --locked --all-targets -- -D warnings` pass
-- [ ] `cargo build --release --locked` produces `target/release/toastdeck.exe`
-- [ ] `cargo tree --locked --depth 1` lists only `toastdeck`: no dependency of any kind
-- [ ] `.github/workflows/ci.yml` runs the four checks of D7
-- [ ] `LICENSE` is the MIT text of D2 and `README.md` names the build steps, the dependency rule and the license
+- [x] `cargo test --locked` passes, including the smoke test in `tests/smoke.rs`
+- [x] `cargo fmt --all --check` and `cargo clippy --locked --all-targets -- -D warnings` pass
+- [x] `cargo build --release --locked` produces `target/release/toastdeck.exe`
+- [x] `cargo tree --locked --depth 1` lists only `toastdeck`: no dependency of any kind
+- [x] `.github/workflows/ci.yml` runs the four checks of D7
+- [x] `LICENSE` is the MIT text of D2 and `README.md` names the build steps, the dependency rule and the license
 
 ## Out of scope
 
