@@ -15,16 +15,18 @@ it writes no Windows notification setting, for itself or for any other app.
 
 ## Why
 
-Microsoft documents no way for an app to hide the banners of other apps while it still receives their
-notifications. The evidence is in
+No documented way was found for an app to hide the banners of other apps while it still receives
+their notifications. The evidence is in
 `docs/research/20261207-1328-hiding-the-windows-toast-banner.md`.
 
 Rejected:
 
-- Setting `ShowBanner` to 0 for every app: undocumented, untested, and the values would stay changed
-  after a crash or an uninstall that did not restore them.
-- `ToastEnabled` set to 0: it also silences the sending apps, so there is nothing left to show.
-- Hiding the banner window from outside: undocumented and tied to the shell of one Windows version.
+- Setting `ShowBanner` to 0 for every app: no documentation found, untested, and the values would
+  stay changed after a crash or an uninstall that did not restore them.
+- `ToastEnabled` set to 0: an earlier test outside this repository, not repeated here, found that it
+  also silences the sending apps, which would leave nothing to show.
+- Hiding the banner window from outside: no documentation found and untested; it is expected to
+  depend on how one Windows version draws the banner.
 - Starting a focus session: it needs an unlock token issued by Microsoft.
 
 ## Consequences
