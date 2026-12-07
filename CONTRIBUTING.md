@@ -50,7 +50,7 @@ These need a desktop session and are not run by CI, except the installer check i
 | `e2e-overlay.ps1` | The cards sit in the chosen corner; `-All` for all four, `-Theme` for a theme | Shows cards, saves screenshots of the whole primary screen to `%TEMP%` |
 | `e2e-tray.ps1` | Tray icon, single instance, quit, log lines | Shows the icon for a few seconds |
 | `e2e-settings.ps1` | Settings are saved, applied and read again | Shows cards, plays a tone |
-| `e2e-installer.ps1` | The setup file builds; a test variant installs and uninstalls | Writes only to a temporary folder |
+| `e2e-installer.ps1` | The setup file builds; a test variant installs and uninstalls | Builds the release program in `target/`; setup files and the test install go to a temporary folder |
 | `check-exe-resources.ps1` | The program carries its icon and version information | None |
 
 A screenshot can show whatever was on your screen. Look at it before you share it.
