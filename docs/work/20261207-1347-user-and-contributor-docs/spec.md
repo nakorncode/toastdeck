@@ -29,12 +29,12 @@ Withdrawn: a documentation site; a separate user manual under `docs/`, where loo
 
 ## Acceptance
 
-- [ ] The README covers install, first run and notification access, using the cards, the tray menu and
+- [x] The README covers install, first run and notification access, using the cards, the tray menu and
   settings, what is logged and kept, troubleshooting, removal and the licences.
-- [ ] `CONTRIBUTING.md` covers requirements, build and checks, the end-to-end scripts and their side
+- [x] `CONTRIBUTING.md` covers requirements, build and checks, the end-to-end scripts and their side
   effects, the source layout, the dependency rule, the documents under `docs/` and releasing.
-- [ ] Every relative link in both files points at a file in the repository.
-- [ ] `node .loom/validate.mjs check` passes.
+- [x] Every relative link in both files points at a file in the repository.
+- [x] `node .loom/validate.mjs check` passes.
 
 ## Out of scope
 

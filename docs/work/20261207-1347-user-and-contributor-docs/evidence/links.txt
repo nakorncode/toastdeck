@@ -1,0 +1,12 @@
+ok README.md CONTRIBUTING.md
+ok README.md docs/decisions/20261207-1327-no-setting-to-hide-the-windows-banner.md
+ok README.md CONTRIBUTING.md
+ok README.md docs/ROADMAP.md
+ok README.md LICENSE
+ok README.md assets/sounds/wav/NOTICE.md
+ok README.md assets/sounds/aosp/LICENSE-APACHE-2.0.txt
+ok CONTRIBUTING.md docs/decisions/20261207-1129-runtime-dependency-policy.md
+ok CONTRIBUTING.md docs/ROADMAP.md
+ok CONTRIBUTING.md docs/work/INDEX.md
+ok CONTRIBUTING.md docs/decisions/INDEX.md
+missing: 0
