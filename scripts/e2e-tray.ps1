@@ -12,7 +12,6 @@ $ErrorActionPreference = 'Stop'
 
 # Settings go to a temporary folder, so the owner's real settings file and Run key are never touched.
 $SettingsDir = Join-Path ([System.IO.Path]::GetTempPath()) ('toastdeck-e2e-tray-' + [guid]::NewGuid().ToString('N'))
-$env:TOASTDECK_SETTINGS_DIR = $SettingsDir
 
 $TrayClass = 'ToastdeckTray'
 $IconId = 1
@@ -192,8 +191,16 @@ if (-not (Test-Path -LiteralPath $exe)) {
     exit 1
 }
 
-$line = Invoke-TrayCheck $exe
-Remove-Item -LiteralPath $SettingsDir -Recurse -Force -ErrorAction SilentlyContinue
+$previousSettingsDir = $env:TOASTDECK_SETTINGS_DIR
+$env:TOASTDECK_SETTINGS_DIR = $SettingsDir
+try {
+    $line = Invoke-TrayCheck $exe
+}
+finally {
+    # The variable belongs to the caller's session, so it gets its old value back.
+    $env:TOASTDECK_SETTINGS_DIR = $previousSettingsDir
+    Remove-Item -LiteralPath $SettingsDir -Recurse -Force -ErrorAction SilentlyContinue
+}
 Write-Output $line
 if ($line.StartsWith('PASS')) { exit 0 }
 exit 1

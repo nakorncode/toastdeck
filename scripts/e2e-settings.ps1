@@ -201,6 +201,7 @@ if ([ToastdeckSettingsNative]::FindTray($TrayClass) -ne 0) {
 
 # The settings of every process this script starts go to a folder that only this script uses.
 $SettingsDir = Join-Path ([System.IO.Path]::GetTempPath()) ('toastdeck-e2e-settings-' + [guid]::NewGuid().ToString('N'))
+$previousSettingsDir = $env:TOASTDECK_SETTINGS_DIR
 $env:TOASTDECK_SETTINGS_DIR = $SettingsDir
 $SettingsFile = Join-Path $SettingsDir 'settings.txt'
 
@@ -239,6 +240,8 @@ try {
     if ($line.StartsWith('PASS')) { $code = 0 } else { $code = 1 }
 }
 finally {
+    # The variable belongs to the caller's session, so it gets its old value back.
+    $env:TOASTDECK_SETTINGS_DIR = $previousSettingsDir
     Remove-Item -LiteralPath $SettingsDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 exit $code
