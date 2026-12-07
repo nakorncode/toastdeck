@@ -17,7 +17,7 @@ Size: full spec, two tasks. They are written for a weaker implementer; every pub
 
 | # | Decision | Why | Source |
 |---|---|---|---|
-| D1 | The app offers eight tones: Acrux, Adara, Altair, Alya, Antares, Argon, Capella and Vega, with Argon as the default | They are AOSP tones already converted to WAV and proven in the earlier project; a short list fits a menu | proposed: the owner said they will choose the sounds later; this is the earlier project's set and default |
+| D1 | The app offers eight tones: Acrux, Adara, Altair, Alya, Antares, Argon, Capella and Vega, with Argon as the default | They are AOSP tones already converted to WAV and proven in the earlier project; a short list fits a menu | reviewed by the user, 2026-12-07 |
 | D2 | The tones are 16-bit mono PCM WAV files in `assets/sounds/wav/`, compiled into the executable with `include_bytes!` and played from memory with `PlaySoundW` | One self-contained file, no codec, no dependency, no file lookup at run time; about one megabyte | the dependency policy; assistant |
 | D3 | The WAV copies sit next to a `NOTICE.md` that records the conversion and keeps the Apache 2.0 attribution; the licence text stays in `assets/sounds/aosp/` | Apache 2.0 asks that changes are stated and the licence travels with copies | docs/work 20261207-1132 and the R7 roadmap note |
 | D4 | A sound plays when a card with `sound: true` is added that was not already in the deck, and the sound setting is on; several cards that arrive together make one sound | Replaced or repeated cards and a burst must not machine-gun the speaker | assistant |
