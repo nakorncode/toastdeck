@@ -1,0 +1,14 @@
+$ powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1
+    Finished `release` profile [optimized] target(s) in 0.04s
+G:\NakornCode\git\toastdeck\target\installer\toastdeck-setup-0.1.0.exe
+exit 0
+
+$ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e-installer.ps1
+    Finished `release` profile [optimized] target(s) in 0.04s
+PASS installer: 6 files installed and removed; setup file 804 KB
+exit 0
+
+$ pwsh -NoProfile -File scripts/e2e-installer.ps1
+    Finished `release` profile [optimized] target(s) in 0.03s
+PASS installer: 6 files installed and removed; setup file 804 KB
+exit 0

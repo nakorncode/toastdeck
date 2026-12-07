@@ -34,14 +34,14 @@ installing for all users.
 
 ## Acceptance
 
-- [ ] `powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1` writes
+- [x] `powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1` writes
   `toastdeck-setup-<version>.exe` and makensis reports no warning.
-- [ ] `powershell -ExecutionPolicy Bypass -File scripts/e2e-installer.ps1` installs the test variant
+- [x] `powershell -ExecutionPolicy Bypass -File scripts/e2e-installer.ps1` installs the test variant
   into a temporary folder, finds every shipped file, uninstalls it, finds the folder gone, and
   confirms that the installed-apps entry and the Start menu shortcut did not change.
-- [ ] `.github/workflows/release.yml` runs only for tags that start with `v`, has write access to
+- [x] `.github/workflows/release.yml` runs only for tags that start with `v`, has write access to
   contents only, refuses a tag that differs from the crate version and creates a draft release.
-- [ ] The README says how to install, update and remove toastdeck and how a release is made.
+- [x] The README says how to install, update and remove toastdeck and how a release is made.
 
 ## Out of scope
 
