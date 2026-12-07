@@ -149,6 +149,8 @@ fn run(mailbox: &Mailbox<Event>, stop: &AtomicBool, retry: &AtomicBool) {
     let (wake_tx, wake_rx) = mpsc::sync_channel::<()>(1);
     let mut shown: Option<CaptureAccess> = None;
     let mut announced = false;
+    // Lives for the whole run (D9). `None` until a first listing seeds it (D5).
+    let mut tracker: Option<Tracker> = None;
 
     while !stop.load(Ordering::SeqCst) {
         let force = retry.swap(false, Ordering::SeqCst);
@@ -182,7 +184,15 @@ fn run(mailbox: &Mailbox<Event>, stop: &AtomicBool, retry: &AtomicBool) {
         }
 
         match listener {
-            Some(listener) => capture_session(mailbox, &listener, &wake_tx, &wake_rx, stop, retry),
+            Some(listener) => capture_session(
+                mailbox,
+                &listener,
+                &mut tracker,
+                &wake_tx,
+                &wake_rx,
+                stop,
+                retry,
+            ),
             None => {
                 let round = match access {
                     CaptureAccess::Denied | CaptureAccess::Unspecified => RECHECK_ROUND,
@@ -229,17 +239,12 @@ fn request_access(
 fn capture_session(
     mailbox: &Mailbox<Event>,
     listener: &UserNotificationListener,
+    tracker: &mut Option<Tracker>,
     wake_tx: &SyncSender<()>,
     wake_rx: &Receiver<()>,
     stop: &AtomicBool,
     retry: &AtomicBool,
 ) {
-    let mut tracker = Tracker::new();
-    if let Some(existing) = current_toasts(listener) {
-        let ids: Vec<u32> = existing.iter().map(|(id, _)| *id).collect();
-        tracker.seed(&ids);
-    }
-
     let token = subscribe_changes(listener, wake_tx.clone()).ok();
     let round = if token.is_some() {
         SUBSCRIBED_ROUND
@@ -249,7 +254,17 @@ fn capture_session(
 
     while !(stop.load(Ordering::SeqCst) || retry.load(Ordering::SeqCst)) {
         if let Some(toasts) = current_toasts(listener) {
-            capture_new(mailbox, &mut tracker, &toasts);
+            match tracker {
+                Some(tracker) => capture_new(mailbox, tracker, &toasts),
+                None => {
+                    // The first successful listing is the toasts already in
+                    // Windows; they are remembered but not shown.
+                    let ids: Vec<u32> = toasts.iter().map(|(id, _)| *id).collect();
+                    let mut seeded = Tracker::new();
+                    seeded.seed(&ids);
+                    *tracker = Some(seeded);
+                }
+            }
         }
         wait_for(wake_rx, stop, retry, round);
     }
