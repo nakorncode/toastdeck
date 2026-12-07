@@ -29,7 +29,7 @@ To start it with Windows, open the tray menu and choose `Settings`, then `Start 
 - A new notification appears as a card within about two seconds.
 - Click the close button of a card to dismiss it.
 - Click the card itself to open the app that sent it, when Windows says which app that is. The card is dismissed too.
-- Click `Clear all` above the cards to dismiss them all. The header also shows how many there are.
+- Click `Clear all` above the cards to dismiss them all, except the notice that notification access is off, which has its own close button. The header also shows how many cards there are.
 - When the cards do not fit on the screen, the newest are shown and the others come into view as you dismiss.
 
 What toastdeck does not do:
@@ -43,7 +43,7 @@ What toastdeck does not do:
 ## Tray menu
 
 - `Retry notification access` asks Windows for notification access again. It is greyed out while access is allowed.
-- `Clear all` removes every card.
+- `Clear all` removes every card except the notification access notice.
 - `Settings` opens the choices below.
 - `Quit` ends toastdeck and removes the icon.
 
