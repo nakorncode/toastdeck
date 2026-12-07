@@ -28,10 +28,10 @@ banner window from outside; starting a focus session, which needs a token from M
 
 ## Acceptance
 
-- [ ] A research record in `docs/research/` answers the question, with every finding marked
+- [x] A research record in `docs/research/` answers the question, with every finding marked
   `verified` or `unverified` and its source.
-- [ ] A decision record in `docs/decisions/` states that no banner setting is offered, and why.
-- [ ] `node .loom/validate.mjs check` passes.
+- [x] A decision record in `docs/decisions/` states that no banner setting is offered, and why.
+- [x] `node .loom/validate.mjs check` passes.
 
 ## Out of scope
 
