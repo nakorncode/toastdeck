@@ -42,7 +42,7 @@ What toastdeck does not do:
 
 ## Tray menu
 
-- `Retry notification access` asks Windows for notification access again.
+- `Retry notification access` asks Windows for notification access again. It is greyed out while access is allowed.
 - `Clear all` removes every card.
 - `Settings` opens the choices below.
 - `Quit` ends toastdeck and removes the icon.
@@ -76,7 +76,7 @@ Notification text is held in memory only, while its card exists. In `%APPDATA%\t
 
 | What you see | What to try |
 |---|---|
-| No card for a notification | Choose `Retry notification access`. Check that the app's notifications are turned on in Windows: an app that draws its own pop-up sends no Windows notification for toastdeck to read |
+| No card for a notification | Choose `Retry notification access`; if it is greyed out, quit toastdeck and start it again, which clears the cards. Check that the app's notifications are turned on in Windows: an app that draws its own pop-up sends no Windows notification for toastdeck to read |
 | No chime | Check `Play sound` and the volume of Windows system sounds |
 | It does not start at sign-in | Turn `Start with Windows` off and on again, and check the startup apps list in Task Manager |
 | No tray icon | Look behind the arrow next to the clock; otherwise start toastdeck from the Start menu |
