@@ -20,7 +20,7 @@ The README is now a guide for users: install, first run, using the cards, settin
 | README covers the listed user topics | read | Sections compared with the list; content compared with the code |
 | `CONTRIBUTING.md` covers the listed contributor topics | read | Sections compared with the list; content compared with the code and scripts |
 | Every relative link points at a file in the repository | ran | evidence/links.txt |
-| `node .loom/validate.mjs check` passes | ran | task 01 |
+| `node .loom/validate.mjs check` passes | ran | evidence/task-01.md |
 
 ## Unsure choices
 
