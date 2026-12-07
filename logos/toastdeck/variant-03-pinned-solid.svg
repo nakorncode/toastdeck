@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<title>toastdeck pinned deck</title>
+<g id="deck">
+<path id="back-card" fill="#7880F4" d="M168 144V144A32 32 0 0 1 200 112H312A32 32 0 0 1 344 144V144Z"/>
+<path id="middle-card" fill="#6366F1" d="M136 192V192A32 32 0 0 1 168 160H344A32 32 0 0 1 376 192V192Z"/>
+<path id="front-card" fill="#4338CA" fill-rule="evenodd" d="M144 208H368A40 40 0 0 1 408 248V360A40 40 0 0 1 368 400H144A40 40 0 0 1 104 360V248A40 40 0 0 1 144 208ZM152 304A24 24 0 1 0 200 304A24 24 0 1 0 152 304ZM244 292H348A12 12 0 0 1 360 304V304A12 12 0 0 1 348 316H244A12 12 0 0 1 232 304V304A12 12 0 0 1 244 292Z"/>
+</g>
+</svg>
