@@ -30,7 +30,7 @@ cargo test --locked
 
 ## Command line
 
-- `--corner <name>` sets the corner the cards stack in: `top-left`, `top-right`, `bottom-left` or `bottom-right`. The default is `bottom-right`.
+- `--corner <name>` sets the corner the cards stack in: `top-left`, `top-right`, `bottom-left` or `bottom-right`. Without it the saved corner is used, `bottom-right` until another is chosen.
 - `--demo` shows three sample cards.
 - `--dump-toasts [--out <file>]` prints captured toasts to the console, or appends them to a file. It is a developer mode and does not take `--corner` or `--demo`.
 
