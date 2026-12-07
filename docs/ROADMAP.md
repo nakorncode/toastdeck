@@ -28,7 +28,7 @@ Highest id used: R12
 | R8 | Cards look refined: spacing, light and dark themes, subtle animation | 20261207-1303-card-polish-themes-and-animation | done |
 | R9 | Find out whether the native Windows toast banner can be hidden safely, and decide whether to offer it as a setting | 20261207-1326-native-banner-investigation | done |
 | R10 | A one-click installer and a release workflow that publishes it | 20261207-1330-installer-and-release-workflow | done |
-| R11 | The app keeps a small log that cannot grow without limit | none | not started |
+| R11 | The app keeps a small log that cannot grow without limit | 20261207-1340-bounded-log-file | specified |
 | R12 | Documentation for users and for contributors | none | not started |
 
 ## Notes
