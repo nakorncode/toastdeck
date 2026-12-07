@@ -5,6 +5,7 @@ pub mod capture;
 pub mod cli;
 pub mod deck;
 pub mod model;
+pub mod overlay;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
