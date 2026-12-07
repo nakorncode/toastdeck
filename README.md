@@ -4,7 +4,16 @@ Windows shows a toast notification for a few seconds and then it is gone, one at
 
 ## Status
 
-Early development. Toast capture, the card stack, the tray menu with its settings and the notification sounds work; there is no installer or published release yet. See [docs/ROADMAP.md](docs/ROADMAP.md).
+Early development. Toast capture, the card stack, the tray menu with its settings, the notification sounds and the installer work; there is no published release yet. See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Install
+
+Run `toastdeck-setup-<version>.exe`. It asks no questions: it installs toastdeck for your account to `%LOCALAPPDATA%\Programs\toastdeck`, adds a Start menu entry and starts it. No administrator rights are needed.
+
+The setup file is not code-signed, so Windows SmartScreen may warn about an unknown publisher.
+
+- **Update:** run the newer setup file. It closes the running toastdeck first.
+- **Remove:** use the list of installed apps in Windows Settings. This removes the program, the Start menu entry and the start-with-Windows entry. Your settings in `%APPDATA%\toastdeck` are kept; delete that folder to remove them too.
 
 ## Build
 
@@ -21,6 +30,18 @@ cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
+
+## Installer and releases
+
+With [NSIS 3](https://nsis.sourceforge.io) installed, this writes the setup file to `target/installer/`:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1
+```
+
+`scripts/e2e-installer.ps1` checks the installer with a variant that only writes into a temporary folder, so it does not install anything on your machine.
+
+To release, set the version in `Cargo.toml`, commit it together with `Cargo.lock`, and push a tag `v<version>`. The `release` workflow checks that the tag matches, builds the setup file and creates a draft release with the file and its SHA-256. Read the draft and publish it by hand.
 
 ## Command line
 
