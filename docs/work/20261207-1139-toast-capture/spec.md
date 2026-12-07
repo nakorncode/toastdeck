@@ -32,11 +32,11 @@ Withdrawn: reading the Action Center database file (private format), a hook of t
 
 ## Acceptance
 
-- [ ] `cargo test --locked --lib` passes, with unit tests for the deck, mailbox, text rules, tracker and command line parser
-- [ ] `cargo test --locked --lib capture::listener -- --include-ignored` passes on a real Windows session: it reads the real notification access status and starts and stops the capture thread within 3 seconds
-- [ ] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
-- [ ] `toastdeck --dump-toasts --out <file>` writes an `access <label>` line when started and one `push` line for each new toast; `scripts/e2e-capture.ps1` shows this end to end when notification access is allowed, and says plainly when it is not
-- [ ] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
+- [x] `cargo test --locked --lib` passes, with unit tests for the deck, mailbox, text rules, tracker and command line parser
+- [x] `cargo test --locked --lib capture::listener -- --include-ignored` passes on a real Windows session: it reads the real notification access status and starts and stops the capture thread within 3 seconds
+- [x] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
+- [x] `toastdeck --dump-toasts --out <file>` writes an `access <label>` line when started and one `push` line for each new toast; `scripts/e2e-capture.ps1` shows this end to end when notification access is allowed, and says plainly when it is not
+- [x] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
 
 ## Out of scope
 

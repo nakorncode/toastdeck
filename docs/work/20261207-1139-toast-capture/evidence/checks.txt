@@ -1,0 +1,5 @@
+cargo test --locked --lib: 40 passed, 0 failed, 2 ignored
+cargo test --locked --lib capture::listener -- --include-ignored: 3 passed (capture_starts_and_stops_in_time ok)
+cargo clippy --locked --all-targets -- -D warnings: exit 0
+cargo fmt --all --check: exit 0
+cargo tree --locked --depth 1: windows v0.61.3 only under dependencies
