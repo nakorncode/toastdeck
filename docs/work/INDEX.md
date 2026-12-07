@@ -4,6 +4,7 @@
 
 ## Finished
 
+- [Settings: start with Windows, high priority, card duration, sound and corner, kept between runs](20261207-1234-settings-in-the-tray-menu/report.md)
 - [A tray icon with a menu to retry capture, clear all cards and quit](20261207-1221-tray-icon-and-menu/report.md)
 - [Captured toasts stay on screen as stacked cards in a corner the user picks](20261207-1154-stacked-card-overlay/report.md)
 - [Windows toast notifications are captured and queued](20261207-1139-toast-capture/report.md)
