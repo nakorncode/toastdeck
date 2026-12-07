@@ -1,0 +1,54 @@
+Run during the review, after the fix commits for F1 and F2.
+
+$ cargo test --locked   (includes the --lib tests; first line is the library)
+test result: ok. 190 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test anim::tests::ease_out_is_monotonic ... ok
+test anim::tests::ease_out_starts_at_zero_and_ends_at_one ... ok
+test anim::tests::card_is_finished_after_the_duration ... ok
+test anim::tests::idle_state_is_not_active ... ok
+test anim::tests::new_card_starts_invisible_and_offset ... ok
+test anim::tests::without_animation_cards_are_finished_at_once ... ok
+test anim::tests::removed_card_is_forgotten ... ok
+test anim::tests::left_corner_slides_from_the_left ... ok
+test anim::tests::known_card_does_not_restart ... ok
+test anim::tests::state_is_idle_once_every_card_has_appeared ... ok
+test app::tests::set_same_theme_is_none ... ok
+test app::tests::set_theme_changes_and_reports ... ok
+test settings::tests::theme_is_parsed_and_rendered ... ok
+test theme::tests::accent_is_visible_on_both_cards ... ok
+test theme::tests::contrast_of_black_and_white_is_21 ... ok
+test theme::tests::dark_text_and_muted_are_readable ... ok
+test theme::tests::light_from_value_reads_zero_as_dark ... ok
+test theme::tests::light_text_and_muted_are_readable ... ok
+test theme::tests::resolve_follows_choice_and_system ... ok
+test theme::tests::theme_names_round_trip ... ok
+test tray::menu::tests::theme_ids_follow_list_order ... ok
+test tray::menu::tests::theme_radio_marks_only_the_current_choice ... ok
+
+$ cargo clippy --locked --all-targets -- -D warnings
+exit 0
+$ cargo fmt --all --check
+exit 0
+
+$ cargo tree --locked --depth 1
+toastdeck v0.1.0
+└── windows v0.61.3
+[build-dependencies]
+└── winresource v0.1.34
+
+Before and after the e2e runs: %APPDATA%\toastdeck absent, no toastdeck Run value, no toastdeck process.
+$ scripts/e2e-overlay.ps1 -Theme light
+PASS bottom-right %TEMP%\toastdeck-overlay-bottom-right-light.png (window 2065,922-2540,1360)
+exit 0
+$ scripts/e2e-overlay.ps1 -Theme dark
+PASS bottom-right %TEMP%\toastdeck-overlay-bottom-right-dark.png (window 2065,922-2540,1360)
+exit 0
+$ scripts/e2e-overlay.ps1 -All
+PASS top-left %TEMP%\toastdeck-overlay-top-left.png (window 20,20-495,458)
+PASS top-right %TEMP%\toastdeck-overlay-top-right.png (window 2065,20-2540,458)
+PASS bottom-left %TEMP%\toastdeck-overlay-bottom-left.png (window 20,922-495,1360)
+PASS bottom-right %TEMP%\toastdeck-overlay-bottom-right.png (window 2065,922-2540,1360)
+exit 0

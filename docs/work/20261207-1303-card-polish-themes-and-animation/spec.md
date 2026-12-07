@@ -29,11 +29,11 @@ Withdrawn: acrylic or mica blur (needs more window machinery and a different ren
 
 ## Acceptance
 
-- [ ] `cargo test --locked --lib` passes, with unit tests for the palettes (contrast), theme resolution, the setting, the menu, the easing and the animation state
-- [ ] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
-- [ ] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
-- [ ] `scripts/e2e-overlay.ps1 -Theme light` and `-Theme dark` pass and save screenshots, which the lead looks at and describes in the task notes
-- [ ] With no new card, no frame timer is running (checked by a test of the animation state)
+- [x] `cargo test --locked --lib` passes, with unit tests for the palettes (contrast), theme resolution, the setting, the menu, the easing and the animation state
+- [x] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
+- [x] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
+- [x] `scripts/e2e-overlay.ps1 -Theme light` and `-Theme dark` pass and save screenshots, which the lead looks at and describes in the task notes
+- [x] With no new card, no frame timer is running (checked by a test of the animation state)
 
 ## Out of scope
 
