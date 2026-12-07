@@ -1,0 +1,4 @@
+cargo test --locked --lib: test result: ok. 84 passed; 0 failed; 5 ignored (need a desktop session)
+cargo clippy --locked --all-targets -- -D warnings: no warnings
+cargo fmt --all --check: ok
+cargo tree --locked --depth 1 -e normal: toastdeck -> windows v0.61.3 (only runtime dependency)

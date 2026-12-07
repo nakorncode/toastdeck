@@ -34,12 +34,12 @@ Withdrawn: one window per card (flicker, many handles); layout through XAML or a
 
 ## Acceptance
 
-- [ ] `cargo test --locked --lib` passes, with unit tests for the corner parser, stacking, overflow, window origin, hit testing and the click-to-action mapping
-- [ ] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
-- [ ] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
-- [ ] `scripts/e2e-overlay.ps1` starts `toastdeck --demo --corner <corner>`, finds the overlay window, checks that it is visible and sits in the chosen corner of the work area, saves a screenshot of the screen, stops the process, and prints `PASS` (exit 0) or `FAIL <reason>` (exit 1); the screenshot path is printed
-- [ ] The lead looks at the screenshot of each corner at least once and records what it shows in the task notes
-- [ ] No console window opens when the app is started from Explorer, and the process exits cleanly when the window is closed by the script
+- [x] `cargo test --locked --lib` passes, with unit tests for the corner parser, stacking, overflow, window origin, hit testing and the click-to-action mapping
+- [x] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
+- [x] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
+- [x] `scripts/e2e-overlay.ps1` starts `toastdeck --demo --corner <corner>`, finds the overlay window, checks that it is visible and sits in the chosen corner of the work area, saves a screenshot of the screen, stops the process, and prints `PASS` (exit 0) or `FAIL <reason>` (exit 1); the screenshot path is printed
+- [x] The lead looks at the screenshot of each corner at least once and records what it shows in the task notes
+- [x] No console window opens when the app is started from Explorer, and the process exits cleanly when the window is closed by the script
 
 ## Out of scope
 

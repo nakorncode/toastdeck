@@ -1,0 +1,4 @@
+PASS top-left %TEMP%\toastdeck-overlay-top-left.png (window 20,20-495,435)
+PASS top-right %TEMP%\toastdeck-overlay-top-right.png (window 2065,20-2540,435)
+PASS bottom-left %TEMP%\toastdeck-overlay-bottom-left.png (window 20,945-495,1360)
+PASS bottom-right %TEMP%\toastdeck-overlay-bottom-right.png (window 2065,945-2540,1360)
