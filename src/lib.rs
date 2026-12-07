@@ -2,12 +2,25 @@
 
 pub mod bus;
 pub mod capture;
+pub mod cli;
 pub mod deck;
 pub mod model;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Runs toastdeck and returns the process exit code.
+/// Runs toastdeck with the process arguments and returns the exit code.
 pub fn run() -> i32 {
-    0
+    run_with(std::env::args())
+}
+
+/// Runs toastdeck with `args` (the program name first) and returns the exit code.
+pub fn run_with<I: IntoIterator<Item = String>>(args: I) -> i32 {
+    match cli::parse(args) {
+        Ok(cli::Command::Run) => 0,
+        Ok(cli::Command::DumpToasts { out }) => cli::dump_toasts(out.as_deref()),
+        Err(message) => {
+            eprintln!("toastdeck: {message}");
+            2
+        }
+    }
 }
