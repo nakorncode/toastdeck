@@ -4,3 +4,4 @@
 
 - [The runtime depends on the windows crate only](20261207-1129-runtime-dependency-policy.md)
 - [The UI thread owns all state and background threads talk to it through a mailbox](20261207-1139-app-threading-model.md)
+- [toastdeck offers no setting that hides the Windows toast banner](20261207-1327-no-setting-to-hide-the-windows-banner.md)
