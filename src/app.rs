@@ -44,6 +44,8 @@ struct App {
     tray: Option<Tray>,
     /// The settings as last applied; saved after every change made in the tray menu.
     settings: Settings,
+    /// The `--corner` value in use instead of the saved corner; `None` once the menu chose one.
+    corner_override: Option<Corner>,
 }
 
 /// What a settings command changed. The caller carries out the side effect of the change.
@@ -95,6 +97,32 @@ pub fn apply_setting(settings: &mut Settings, command: TrayCommand) -> Change {
             }
         }
         TrayCommand::RetryAccess | TrayCommand::ClearAll | TrayCommand::Quit => Change::None,
+    }
+}
+
+/// Applies a choice made in the tray menu.
+///
+/// A corner choice ends the `--corner` override, so it counts as a change even when it names the
+/// saved corner. Every other command goes to [`apply_setting`].
+pub fn apply_menu_choice(
+    settings: &mut Settings,
+    corner_override: &mut Option<Corner>,
+    command: TrayCommand,
+) -> Change {
+    if let TrayCommand::SetCorner(corner) = command {
+        if corner_override.take().is_some() {
+            settings.corner = corner;
+            return Change::Corner(corner);
+        }
+    }
+    apply_setting(settings, command)
+}
+
+/// The settings the tray menu shows: the saved ones, with the corner in use for this run.
+pub fn shown_settings(settings: Settings, corner_override: Option<Corner>) -> Settings {
+    Settings {
+        corner: corner_override.unwrap_or(settings.corner),
+        ..settings
     }
 }
 
@@ -349,6 +377,7 @@ pub fn run(corner: Option<Corner>, demo: bool) -> i32 {
         access: CaptureAccess::Unspecified,
         tray: None,
         settings: loaded,
+        corner_override: corner,
     };
     app.overlay.render(app.deck.toasts(), app.hover);
 
@@ -396,7 +425,8 @@ pub fn run(corner: Option<Corner>, demo: bool) -> i32 {
 
 /// Tells the tray the card count and capture access, so its tooltip and menu match the app.
 fn sync_tray(app: &mut App) {
-    let state = menu_state(app.access, &app.deck, app.settings);
+    let settings = shown_settings(app.settings, app.corner_override);
+    let state = menu_state(app.access, &app.deck, settings);
     if let Some(tray) = app.tray.as_mut() {
         tray.set_state(state);
     }
@@ -420,7 +450,7 @@ fn handle_command(app: &mut App, command: TrayCommand, capture: &Capture) {
 /// when the cards or the corner changed. A failed save or autostart change is reported on
 /// stderr and the application goes on.
 fn apply_settings_command(app: &mut App, command: TrayCommand) {
-    let change = apply_setting(&mut app.settings, command);
+    let change = apply_menu_choice(&mut app.settings, &mut app.corner_override, command);
     let mut redraw = false;
     match change {
         Change::None => return,
@@ -925,6 +955,39 @@ mod tests {
             apply_setting(&mut settings, TrayCommand::SetCorner(Corner::TopLeft)),
             Change::None
         );
+    }
+
+    #[test]
+    fn choosing_the_saved_corner_ends_the_flag_override() {
+        let mut settings = Settings::default();
+        let mut corner_override = Some(Corner::TopLeft);
+        assert_eq!(
+            shown_settings(settings, corner_override).corner,
+            Corner::TopLeft
+        );
+        assert_eq!(
+            apply_menu_choice(
+                &mut settings,
+                &mut corner_override,
+                TrayCommand::SetCorner(Corner::BottomRight)
+            ),
+            Change::Corner(Corner::BottomRight)
+        );
+        assert_eq!(corner_override, None);
+        assert_eq!(settings.corner, Corner::BottomRight);
+    }
+
+    #[test]
+    fn other_choices_keep_the_flag_override_unsaved() {
+        let mut settings = Settings::default();
+        let mut corner_override = Some(Corner::TopLeft);
+        apply_menu_choice(
+            &mut settings,
+            &mut corner_override,
+            TrayCommand::ToggleSound,
+        );
+        assert_eq!(corner_override, Some(Corner::TopLeft));
+        assert_eq!(settings.corner, Corner::BottomRight);
     }
 
     #[test]
