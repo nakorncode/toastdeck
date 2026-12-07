@@ -18,9 +18,9 @@ toastdeck.exe now carries the toastdeck logo as its icon, a product name and ver
 
 | Acceptance | Proof | Evidence |
 |---|---|---|
-| `node --test scripts/make-ico.test.mjs` passes | ran | task 01 |
-| `assets/icons/toastdeck.ico` holds seven entries of 16 to 256 px | ran | task 01 |
-| `toastdeck.exe` reports name, version, icon and per-monitor-v2 manifest | ran | task 02 |
+| `node --test scripts/make-ico.test.mjs` passes | ran | evidence/task-01.md |
+| `assets/icons/toastdeck.ico` holds seven entries of 16 to 256 px | ran | evidence/task-01.md |
+| `toastdeck.exe` reports name, version, icon and per-monitor-v2 manifest | ran | evidence/task-02.md |
 | `cargo test`, clippy and fmt still pass | read | full check run in this review passed: fmt, clippy, test, release build, make-ico test, exe resources check, loom check |
 
 ## Unsure choices
