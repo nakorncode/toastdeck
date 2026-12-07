@@ -50,6 +50,9 @@ thread_local! {
     };
     /// The message id of `TaskbarCreated`; zero until the tray is created.
     static TASKBAR_MESSAGE: Cell<u32> = const { Cell::new(0) };
+    /// True while the popup menu is open, so a second click message queued by the shell during
+    /// the menu's own message loop does not open a nested menu.
+    static MENU_OPEN: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The notification-area icon and the message-only window that receives its messages.
@@ -236,6 +239,15 @@ fn add_icon(hwnd: HWND, tip: &str) {
 
 /// Opens the popup menu at the cursor and runs the chosen command.
 fn show_menu(hwnd: HWND) {
+    if MENU_OPEN.with(|open| open.replace(true)) {
+        return;
+    }
+    show_menu_once(hwnd);
+    MENU_OPEN.with(|open| open.set(false));
+}
+
+/// Builds and tracks one popup menu, then runs the chosen command.
+fn show_menu_once(hwnd: HWND) {
     let state = STATE.with(|cell| cell.get());
     // SAFETY: CreatePopupMenu takes no pointers; the menu is destroyed below.
     let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
