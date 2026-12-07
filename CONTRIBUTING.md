@@ -59,6 +59,8 @@ A screenshot can show whatever was on your screen. Look at it before you share i
 
 | Path | What is there |
 |---|---|
+| `src/main.rs`, `src/lib.rs`, `src/cli.rs` | Entry point, startup, command line and `--dump-toasts` |
+| `tests/` | Smoke tests; most tests sit beside the code in `src/` |
 | `src/app.rs` | The wiring on the UI thread: deck, overlay, tray, capture, settings |
 | `src/capture/` | Reading notifications; `listener.rs` talks to Windows, the rest is pure |
 | `src/overlay/` | `layout.rs` places the cards (pure), `window.rs` draws them |
