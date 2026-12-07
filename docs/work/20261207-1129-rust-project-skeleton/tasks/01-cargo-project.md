@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [Cargo.toml, Cargo.lock, rustfmt.toml, src, tests, LICENSE, .gitignore]
 verify: cargo test --locked --test smoke
@@ -15,12 +15,12 @@ The repository root holds a crate named `toastdeck` with a library, a thin Windo
 
 ## Acceptance
 
-- [ ] `cargo test --locked --test smoke` passes
-- [ ] `cargo fmt --all --check` passes
-- [ ] `cargo clippy --locked --all-targets -- -D warnings` passes
-- [ ] `cargo build --release --locked` produces `target/release/toastdeck.exe`
-- [ ] `cargo tree --locked --depth 1` prints only `toastdeck v0.1.0`
-- [ ] `git check-ignore target` prints `target`
+- [x] `cargo test --locked --test smoke` passes
+- [x] `cargo fmt --all --check` passes
+- [x] `cargo clippy --locked --all-targets -- -D warnings` passes
+- [x] `cargo build --release --locked` produces `target/release/toastdeck.exe`
+- [x] `cargo tree --locked --depth 1` prints only `toastdeck v0.1.0`
+- [x] `git check-ignore target` prints `target`
 
 ## Notes
 
@@ -50,4 +50,25 @@ Write exactly these files.
 Run `cargo generate-lockfile` so that `Cargo.lock` exists, then run `cargo fmt --all` before the checks. Commit nothing; the lead commits.
 
 ## Evidence
+
+```text
+$ cargo test --locked --test smoke
+error: could not find `Cargo.toml` in `G:\NakornCode\git\toastdeck\.loom\worktrees\20261207-1129-rust-project-skeleton` or any parent directory
+exit 101
+```
+
+```text
+$ cargo test --locked --test smoke
+
+running 2 tests
+test run_exits_zero ... ok
+test version_matches_manifest ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling toastdeck v0.1.0 (G:\NakornCode\git\toastdeck\.loom\worktrees\20261207-1129-rust-project-skeleton)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.29s
+     Running tests\smoke.rs (G:/NakornCode/git/toastdeck/target\debug\deps\smoke-d4f1bc083c0fef4b.exe)
+exit 0
+```
 
