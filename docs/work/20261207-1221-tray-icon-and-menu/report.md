@@ -19,8 +19,8 @@ The app now has a tray icon (the brand icon) with a menu: Retry notification acc
 
 | Acceptance | Proof | Evidence |
 |---|---|---|
-| `cargo test --locked --lib` passes with the unit tests named | ran | task 03 |
-| clippy with `-D warnings` and `cargo fmt --check` pass | ran | task 03 |
+| `cargo test --locked --lib` passes with the unit tests named | ran | evidence/task-03.md |
+| clippy with `-D warnings` and `cargo fmt --check` pass | ran | evidence/task-03.md |
 | `cargo tree` lists `windows` as the only runtime dependency | ran | evidence/cargo-tree.txt |
 | `scripts/e2e-tray.ps1` prints PASS | ran | evidence/e2e-tray.txt |
 | After the process ends the icon is gone | ran | evidence/e2e-tray.txt |
