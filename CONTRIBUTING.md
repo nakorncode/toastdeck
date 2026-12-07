@@ -5,13 +5,7 @@
 - Windows 11 (Windows 10 is untested).
 - The stable Rust toolchain with the MSVC target; `rust-version` in `Cargo.toml` is the oldest accepted.
 - [NSIS 3](https://nsis.sourceforge.io), only for the setup file.
-- Node.js, only for the document checks and the icon script.
-
-Once per clone, turn on the commit check for the documents:
-
-```
-git config core.hooksPath .loom/hooks
-```
+- Node.js, only for the icon script.
 
 ## Build and check
 
@@ -25,7 +19,6 @@ The program is `target/release/toastdeck.exe`. Run what CI runs before a pull re
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
-node .loom/validate.mjs check
 ```
 
 Some tests write values under their own temporary registry keys in `HKCU\Software` and remove them. They never touch the `Run` key.
@@ -83,7 +76,7 @@ Keep decisions that can be tested out of the window code, and test them.
 
 ## Documents
 
-Specs, decisions and research live under `docs/`: [the roadmap](docs/ROADMAP.md), [finished work](docs/work/INDEX.md) and [decisions](docs/decisions/INDEX.md). `AGENTS.md` describes the workflow that maintains them, and `node .loom/validate.mjs check` checks their layout.
+Specs, decisions and research live under `docs/`: [the roadmap](docs/ROADMAP.md), [finished work](docs/work/) and [decisions](docs/decisions/). `AGENTS.md` describes the workflow that maintains them.
 
 ## Releasing
 
