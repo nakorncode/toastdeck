@@ -1,6 +1,6 @@
 ---
 id: 20261207-1326-native-banner-investigation
-status: active
+status: done
 created: 2026-12-07T13:26:26+07:00
 kind: chore
 ---
