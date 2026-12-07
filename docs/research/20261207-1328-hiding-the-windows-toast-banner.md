@@ -17,9 +17,9 @@ hides the Windows banner.
 ## Answer
 
 No documented way was found. The listener API reads and removes notifications and has no banner
-control, and `SuppressPopup` belongs to the app that sends the toast. The remaining routes are
-undocumented registry values and window tricks, and none of them has been shown to hide banners
-while the listener keeps receiving.
+control, and `SuppressPopup` belongs to the app that sends the toast. Starting a focus session needs
+an unlock token from Microsoft. For registry values and hiding the banner window, no documentation
+was found, and neither has been shown here to hide banners while the listener keeps receiving.
 
 ## Findings
 
