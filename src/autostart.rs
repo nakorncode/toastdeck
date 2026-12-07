@@ -230,13 +230,13 @@ fn delete_value(subkey: &str, name: &str) -> io::Result<()> {
 mod tests {
     use super::*;
     use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
-    use windows::Win32::System::Registry::{RegDeleteKeyW, RegDeleteTreeW, HKEY_CURRENT_USER};
+    use windows::Win32::System::Registry::{RegDeleteTreeW, HKEY_CURRENT_USER};
     use windows::Win32::System::Threading::{
         ABOVE_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
     };
 
     /// Every test key lives under this prefix, never under [`RUN_KEY`].
-    const TEST_ROOT: &str = "Software\\toastdeck-test\\";
+    const TEST_ROOT: &str = "Software\\toastdeck-test-";
 
     /// A private test key for one test. It is removed when the value is dropped, and any
     /// leftover from an earlier run is removed when it is created.
@@ -269,16 +269,6 @@ mod tests {
     impl Drop for TestKey {
         fn drop(&mut self) {
             self.remove();
-            // The shared parent is removed by whichever test finishes last. `RegDeleteKeyW`
-            // refuses a key that still has subkeys, so a parallel test is not disturbed.
-            let parent: Vec<u16> = TEST_ROOT
-                .trim_end_matches('\\')
-                .encode_utf16()
-                .chain(std::iter::once(0))
-                .collect();
-            // SAFETY: the name is NUL-terminated, lives for the call and is the private test
-            // parent.
-            let _ = unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, PCWSTR(parent.as_ptr())) };
         }
     }
 
