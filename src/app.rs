@@ -396,6 +396,7 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
         UiMessage::DisplayChanged => {
             redraw_after_change(app);
         }
+        UiMessage::Tick => {}
     }
 }
 

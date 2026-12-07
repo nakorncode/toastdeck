@@ -1,5 +1,7 @@
 //! Ordered toast cards with a cap that drops the oldest non-sticky card.
 
+use std::time::{Duration, SystemTime};
+
 use crate::model::Toast;
 
 /// Default number of cards kept before the oldest non-sticky ones are dropped.
@@ -58,6 +60,21 @@ impl Deck {
     pub fn dismiss_all(&mut self) -> usize {
         let before = self.toasts.len();
         self.toasts.retain(|t| t.sticky);
+        before - self.toasts.len()
+    }
+
+    /// Removes every non-sticky card older than `max_age` at `now` and returns how many were
+    /// removed. A card received after `now` counts as brand new. The order of the rest is kept.
+    pub fn expire(&mut self, now: SystemTime, max_age: Duration) -> usize {
+        let before = self.toasts.len();
+        self.toasts.retain(|t| {
+            if t.sticky {
+                return true;
+            }
+            // A card received after `now` has no age yet, so it counts as new.
+            let age = now.duration_since(t.received).unwrap_or(Duration::ZERO);
+            age <= max_age
+        });
         before - self.toasts.len()
     }
 
@@ -203,5 +220,79 @@ mod tests {
         assert_eq!(ids(&deck), ["b"]);
         assert_eq!(Deck::default().len(), 0);
         assert_eq!(DEFAULT_LIMIT, 50);
+    }
+
+    /// A toast received `secs` seconds after the fixed test epoch, so no test reads the clock.
+    fn aged(id: &str, secs: u64, sticky: bool) -> Toast {
+        let mut toast = if sticky {
+            Toast::status(id, "t", "b", true)
+        } else {
+            Toast::captured(id, "t", "b")
+        };
+        toast.received = SystemTime::UNIX_EPOCH + Duration::from_secs(secs);
+        toast
+    }
+
+    /// The fixed "now" used by the expiry tests.
+    fn epoch_at(secs: u64) -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(secs)
+    }
+
+    #[test]
+    fn expire_removes_cards_older_than_the_limit() {
+        let mut deck = Deck::new();
+        deck.push(aged("old", 0, false));
+        deck.push(aged("new", 90, false));
+        let removed = deck.expire(epoch_at(100), Duration::from_secs(60));
+        assert_eq!(removed, 1);
+        assert_eq!(ids(&deck), ["new"]);
+    }
+
+    #[test]
+    fn expire_keeps_cards_at_or_below_the_limit() {
+        let mut deck = Deck::new();
+        deck.push(aged("edge", 40, false));
+        deck.push(aged("young", 70, false));
+        let removed = deck.expire(epoch_at(100), Duration::from_secs(60));
+        assert_eq!(removed, 0);
+        assert_eq!(ids(&deck), ["edge", "young"]);
+    }
+
+    #[test]
+    fn expire_never_removes_sticky_cards() {
+        let mut deck = Deck::new();
+        deck.push(aged("s", 0, true));
+        deck.push(aged("n", 0, false));
+        let removed = deck.expire(epoch_at(1000), Duration::from_secs(60));
+        assert_eq!(removed, 1);
+        assert_eq!(ids(&deck), ["s"]);
+    }
+
+    #[test]
+    fn expire_treats_a_future_card_as_new() {
+        let mut deck = Deck::new();
+        deck.push(aged("future", 500, false));
+        let removed = deck.expire(epoch_at(100), Duration::from_secs(60));
+        assert_eq!(removed, 0);
+        assert_eq!(ids(&deck), ["future"]);
+    }
+
+    #[test]
+    fn expire_keeps_the_order() {
+        let mut deck = Deck::new();
+        deck.push(aged("a", 95, false));
+        deck.push(aged("old", 0, false));
+        deck.push(aged("b", 96, false));
+        deck.push(aged("c", 10, false));
+        let removed = deck.expire(epoch_at(100), Duration::from_secs(60));
+        assert_eq!(removed, 2);
+        assert_eq!(ids(&deck), ["a", "b"]);
+    }
+
+    #[test]
+    fn expire_on_an_empty_deck_is_zero() {
+        let mut deck = Deck::new();
+        assert_eq!(deck.expire(epoch_at(100), Duration::from_secs(60)), 0);
+        assert!(deck.is_empty());
     }
 }

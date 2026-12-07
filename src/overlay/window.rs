@@ -41,12 +41,12 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
-    GetSystemMetrics, PostMessageW, PostQuitMessage, RegisterClassExW, ShowWindow,
-    SystemParametersInfoW, TranslateMessage, UpdateLayeredWindow, MA_NOACTIVATE, MSG, SM_CXSCREEN,
-    SM_CYSCREEN, SPI_GETWORKAREA, SW_HIDE, SW_SHOWNOACTIVATE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
-    ULW_ALPHA, WM_APP, WM_DESTROY, WM_DISPLAYCHANGE, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
-    WM_SETTINGCHANGE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_POPUP,
+    GetSystemMetrics, KillTimer, PostMessageW, PostQuitMessage, RegisterClassExW, SetTimer,
+    ShowWindow, SystemParametersInfoW, TranslateMessage, UpdateLayeredWindow, MA_NOACTIVATE, MSG,
+    SM_CXSCREEN, SM_CYSCREEN, SPI_GETWORKAREA, SW_HIDE, SW_SHOWNOACTIVATE,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, ULW_ALPHA, WM_APP, WM_DESTROY, WM_DISPLAYCHANGE,
+    WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSEXW,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 use super::layout::{self, line_height, CardSize, Corner, Hit};
@@ -94,6 +94,12 @@ const FONT_FAMILY: windows::core::PCWSTR = w!("Segoe UI");
 /// WM_MOUSELEAVE (0x02A3). It lives in the controls module, which this crate does not import.
 const WM_MOUSELEAVE: u32 = 0x02A3;
 
+/// Id of the one-second timer that delivers [`UiMessage::Tick`].
+const TIMER_ID: usize = 1;
+
+/// Interval of the timer in milliseconds.
+const TIMER_INTERVAL_MS: u32 = 1000;
+
 /// Something the window reported to the handler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UiMessage {
@@ -117,6 +123,8 @@ pub enum UiMessage {
     },
     /// The display or a system setting changed, so the layout may need measuring again.
     DisplayChanged,
+    /// The one-second timer started by [`Overlay::set_timer`] fired.
+    Tick,
 }
 
 /// A handle that lets another thread wake the UI thread that owns the overlay.
@@ -147,6 +155,8 @@ pub struct Overlay {
     layout: Option<layout::Layout>,
     /// The drawing objects; they do not depend on the window.
     drawing: Drawing,
+    /// Whether the tick timer is running.
+    timer: bool,
 }
 
 impl Overlay {
@@ -180,6 +190,7 @@ impl Overlay {
             scale: 1.0,
             layout: None,
             drawing,
+            timer: false,
         })
     }
 
@@ -208,6 +219,30 @@ impl Overlay {
             // The picture on screen no longer matches the deck, so clicks must not act on it.
             self.layout = None;
         }
+    }
+
+    /// Starts or stops the one-second timer that delivers [`UiMessage::Tick`]. Calling it with
+    /// the state the timer is already in does nothing; a failure is ignored.
+    pub fn set_timer(&mut self, on: bool) {
+        if on == self.timer {
+            return;
+        }
+        // SAFETY: the handle belongs to this overlay; the timer takes no pointers.
+        let done = if on {
+            unsafe { SetTimer(Some(self.hwnd), TIMER_ID, TIMER_INTERVAL_MS, None) != 0 }
+        } else {
+            // SAFETY: as above.
+            unsafe { KillTimer(Some(self.hwnd), TIMER_ID).is_ok() }
+        };
+        // A failure leaves the flag unchanged, so a later call tries again.
+        if done {
+            self.timer = on;
+        }
+    }
+
+    /// Sets the corner the next [`Overlay::render`] places the window in. It does not redraw.
+    pub fn set_corner(&mut self, corner: Corner) {
+        self.corner = corner;
     }
 
     /// Finds what is at the client pixel (`x`, `y`) of the last render.
@@ -268,6 +303,11 @@ impl Overlay {
 
 impl Drop for Overlay {
     fn drop(&mut self) {
+        if self.timer {
+            // SAFETY: the handle belongs to this overlay; a failure is ignored because the window
+            // is destroyed right after and takes its timers with it.
+            let _ = unsafe { KillTimer(Some(self.hwnd), TIMER_ID) };
+        }
         // SAFETY: the window was created by this overlay on this thread and is destroyed once.
         let _ = unsafe { DestroyWindow(self.hwnd) };
     }
@@ -376,6 +416,7 @@ unsafe extern "system" fn window_proc(
             UiMessage::Click { x, y }
         }
         WM_DISPLAYCHANGE | WM_SETTINGCHANGE => UiMessage::DisplayChanged,
+        WM_TIMER if wparam.0 == TIMER_ID => UiMessage::Tick,
         // The window was closed from outside (WM_CLOSE reaches here through DefWindowProcW),
         // so end the message loop and let the process exit.
         WM_DESTROY => {
@@ -1013,7 +1054,9 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::{Duration, Instant};
-    use windows::Win32::UI::WindowsAndMessaging::{IsWindowVisible, PeekMessageW, PM_REMOVE};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowRect, IsWindowVisible, PeekMessageW, PM_REMOVE,
+    };
 
     /// Packs a signed client point into an `lparam` the way Windows does.
     fn lparam_of(x: i16, y: i16) -> isize {
@@ -1085,6 +1128,61 @@ mod tests {
         let x = layout::scaled(close.left + close.width / 2, overlay.scale);
         let y = layout::scaled(close.top + close.height / 2, overlay.scale);
         assert_eq!(overlay.hit_test(x, y), Some(Hit::Close(index)));
+    }
+
+    /// The screen rectangle of the overlay window.
+    fn window_rect(overlay: &Overlay) -> RECT {
+        let mut rect = RECT::default();
+        // SAFETY: the rectangle is a local that lives for the call.
+        unsafe { GetWindowRect(overlay.hwnd, &mut rect) }.expect("window rect read");
+        rect
+    }
+
+    #[test]
+    #[ignore = "needs a desktop session"]
+    fn timer_delivers_ticks() {
+        let ticks = Rc::new(RefCell::new(0u32));
+        let sink = Rc::clone(&ticks);
+        set_handler(Box::new(move |message| {
+            if message == UiMessage::Tick {
+                *sink.borrow_mut() += 1;
+            }
+        }));
+        let mut overlay = Overlay::new(Corner::BottomRight).expect("overlay created");
+        overlay.set_timer(true);
+        let started = Instant::now();
+        while *ticks.borrow() < 2 {
+            assert!(
+                started.elapsed() < Duration::from_secs(3),
+                "two ticks did not arrive within 3 s"
+            );
+            pump_once();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        overlay.set_timer(false);
+        let stopped_at = *ticks.borrow();
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_millis(1500) {
+            pump_once();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            *ticks.borrow(),
+            stopped_at,
+            "ticks kept arriving after set_timer(false)"
+        );
+    }
+
+    #[test]
+    #[ignore = "needs a desktop session"]
+    fn set_corner_moves_the_window_on_the_next_render() {
+        let mut overlay = Overlay::new(Corner::BottomRight).expect("overlay created");
+        overlay.render(&sample_toasts(), None);
+        let before = window_rect(&overlay);
+        overlay.set_corner(Corner::BottomLeft);
+        overlay.render(&sample_toasts(), None);
+        let after = window_rect(&overlay);
+        assert_ne!(after.left, before.left, "the left edge did not move");
     }
 
     #[test]
