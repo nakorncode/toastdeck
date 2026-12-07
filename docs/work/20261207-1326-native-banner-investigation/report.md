@@ -19,7 +19,7 @@ No documented way was found to hide the banners of other apps while still receiv
 |---|---|---|
 | A research record answers the question, with every finding marked and sourced | read | Read the record and compared the verified findings with their sources |
 | A decision record states that no banner setting is offered, and why | read | Read the record against the research record and `src/` |
-| `node .loom/validate.mjs check` passes | ran | task 01 |
+| `node .loom/validate.mjs check` passes | ran | evidence/task-01.md |
 
 ## Unsure choices
 
