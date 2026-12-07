@@ -47,7 +47,7 @@ These need a desktop session and are not run by CI, except the installer check i
 | Script | Checks | Side effects |
 |---|---|---|
 | `e2e-capture.ps1` | A real notification is captured | Shows one Windows notification |
-| `e2e-overlay.ps1` | The cards sit in the chosen corner; `-All` for all four, `-Theme` for a theme | Shows cards, saves screenshots of that screen area to `%TEMP%` |
+| `e2e-overlay.ps1` | The cards sit in the chosen corner; `-All` for all four, `-Theme` for a theme | Shows cards, saves screenshots of the whole primary screen to `%TEMP%` |
 | `e2e-tray.ps1` | Tray icon, single instance, quit, log lines | Shows the icon for a few seconds |
 | `e2e-settings.ps1` | Settings are saved, applied and read again | Shows cards, plays a tone |
 | `e2e-installer.ps1` | The setup file builds; a test variant installs and uninstalls | Writes only to a temporary folder |
