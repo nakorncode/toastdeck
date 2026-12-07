@@ -4,6 +4,8 @@ fn version_matches_manifest() {
 }
 
 #[test]
-fn run_exits_zero() {
-    assert_eq!(toastdeck::run(), 0);
+fn unknown_argument_exits_with_usage_code() {
+    // `run` itself opens the overlay and never returns, so the smoke test uses the error path.
+    let args = ["toastdeck", "--no-such-flag"].map(String::from);
+    assert_eq!(toastdeck::run_with(args), 2);
 }

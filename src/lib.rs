@@ -1,5 +1,6 @@
 //! toastdeck keeps Windows toast notifications on screen until you dismiss them.
 
+pub mod app;
 pub mod bus;
 pub mod capture;
 pub mod cli;
@@ -17,7 +18,7 @@ pub fn run() -> i32 {
 /// Runs toastdeck with `args` (the program name first) and returns the exit code.
 pub fn run_with<I: IntoIterator<Item = String>>(args: I) -> i32 {
     match cli::parse(args) {
-        Ok(cli::Command::Run) => 0,
+        Ok(cli::Command::Run) => app::run(overlay::layout::Corner::default(), false),
         Ok(cli::Command::DumpToasts { out }) => cli::dump_toasts(out.as_deref()),
         Err(message) => {
             eprintln!("toastdeck: {message}");
