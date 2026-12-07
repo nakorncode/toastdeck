@@ -1,6 +1,6 @@
 ---
 id: 04
-status: open
+status: done
 blocked_by: [03]
 owns: [scripts/e2e-tray.ps1, README.md]
 verify: none
@@ -15,8 +15,8 @@ test_first: false
 
 ## Acceptance
 
-- [ ] `powershell -NoProfile -File scripts/e2e-tray.ps1` prints `PASS` (exit 0) or `FAIL <reason>` (exit 1); its output is copied into the task notes
-- [ ] The README's command-line section no longer says the app has no tray, and has a short `## Tray` section naming the three menu entries
+- [x] `powershell -NoProfile -File scripts/e2e-tray.ps1` prints `PASS` (exit 0) or `FAIL <reason>` (exit 1); its output is copied into the task notes
+- [x] The README's command-line section no longer says the app has no tray, and has a short `## Tray` section naming the three menu entries
 
 ## Notes
 
@@ -26,5 +26,25 @@ Work in the worktree folder you were given. Set `$env:CARGO_TARGET_DIR = 'G:\Nak
 
 `README.md`: remove the sentence that says the app has no tray; add a `## Tray` section: the icon, a click opens the menu, `Retry notification access`, `Clear all`, `Quit`, one copy runs at a time.
 
+Run 1 of `powershell -NoProfile -File scripts/e2e-tray.ps1` (exit 0), from the worktree, with `CARGO_TARGET_DIR` set to `G:\NakornCode\git\toastdeck\target`:
+
+```
+step 1: refuse when a tray window already exists
+step 2: build with cargo build --locked
+step 3: start toastdeck.exe with no arguments
+step 4: wait up to 5 s for the tray window
+step 5: read the icon rectangle
+icon rectangle 2278,1380-2318,1440
+step 6: start a second copy; it must exit with code 0 while the first runs
+step 7: Clear all; the app must keep running
+step 8: Quit; the app must exit within 5 s
+step 9: the tray window and the icon must be gone
+PASS tray icon at 2278,1380-2318,1440
+```
+
+Afterwards `Get-Process toastdeck` finds no process.
+
 ## Evidence
+
+No per-task run; the review's full check proves this task.
 

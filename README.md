@@ -34,7 +34,15 @@ cargo test --locked
 - `--demo` shows three sample cards.
 - `--dump-toasts [--out <file>]` prints captured toasts to the console, or appends them to a file. It is a developer mode and does not take `--corner` or `--demo`.
 
-The app has no tray icon yet, so stop it from Task Manager until the tray work lands.
+## Tray
+
+toastdeck shows an icon in the notification area. A click on the icon opens its menu:
+
+- `Retry notification access` asks Windows for notification access again.
+- `Clear all` removes every card from the deck.
+- `Quit` ends toastdeck and removes the icon.
+
+Only one copy runs at a time; starting toastdeck while it is already running does nothing.
 
 ## Dependencies
 
