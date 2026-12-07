@@ -38,6 +38,7 @@ public static class ToastdeckNative {
     [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string cls, string title);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr hwnd, uint msg, IntPtr wparam, IntPtr lparam);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     [DllImport("user32.dll")] public static extern uint GetDpiForSystem();
     [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr dest, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
@@ -58,6 +59,12 @@ public static class ToastdeckNative {
             }
         }
         return bitmap;
+    }
+
+    // Asks the window of this class to close (WM_CLOSE); false when there is none.
+    public static bool Close(string cls) {
+        IntPtr hwnd = FindWindowW(cls, null);
+        return hwnd != IntPtr.Zero && PostMessageW(hwnd, 0x0010, IntPtr.Zero, IntPtr.Zero);
     }
 
     // Returns false when there is no visible window of this class.
@@ -134,10 +141,16 @@ function Test-Corner([string]$Name, [string]$Exe) {
     finally {
         if ($process) {
             try {
+                # Close the window first: the process must exit cleanly by itself.
+                if (-not $process.HasExited) {
+                    [void][ToastdeckNative]::Close($WindowClass)
+                    [void]$process.WaitForExit(5000)
+                }
                 if (-not $process.HasExited) {
                     Stop-Process -Id $process.Id -Force
+                    [void]$process.WaitForExit(5000)
+                    Write-Host "WARN $Name the process did not exit after WM_CLOSE and was stopped"
                 }
-                [void]$process.WaitForExit(5000)
             }
             catch {
                 # The process may already have exited.

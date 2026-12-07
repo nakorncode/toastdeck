@@ -44,7 +44,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, PostMessageW, PostQuitMessage, RegisterClassExW, ShowWindow,
     SystemParametersInfoW, TranslateMessage, UpdateLayeredWindow, MA_NOACTIVATE, MSG, SM_CXSCREEN,
     SM_CYSCREEN, SPI_GETWORKAREA, SW_HIDE, SW_SHOWNOACTIVATE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
-    ULW_ALPHA, WM_APP, WM_DISPLAYCHANGE, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
+    ULW_ALPHA, WM_APP, WM_DESTROY, WM_DISPLAYCHANGE, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
     WM_SETTINGCHANGE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     WS_EX_TOPMOST, WS_POPUP,
 };
@@ -204,7 +204,10 @@ impl Overlay {
             let _ = unsafe { ShowWindow(self.hwnd, SW_HIDE) };
             return;
         }
-        let _ = self.paint(toasts, hover);
+        if self.paint(toasts, hover).is_err() {
+            // The picture on screen no longer matches the deck, so clicks must not act on it.
+            self.layout = None;
+        }
     }
 
     /// Finds what is at the client pixel (`x`, `y`) of the last render.
@@ -373,6 +376,12 @@ unsafe extern "system" fn window_proc(
             UiMessage::Click { x, y }
         }
         WM_DISPLAYCHANGE | WM_SETTINGCHANGE => UiMessage::DisplayChanged,
+        // The window was closed from outside (WM_CLOSE reaches here through DefWindowProcW),
+        // so end the message loop and let the process exit.
+        WM_DESTROY => {
+            quit();
+            return LRESULT(0);
+        }
         // The overlay must never take focus when the pointer clicks it.
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         // SAFETY: the arguments are the ones Windows passed to this procedure.
