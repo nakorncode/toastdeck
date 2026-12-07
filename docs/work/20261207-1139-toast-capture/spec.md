@@ -1,6 +1,6 @@
 ---
 id: 20261207-1139-toast-capture
-status: active
+status: done
 created: 2026-12-07T11:39:00+07:00
 kind: feature
 ---

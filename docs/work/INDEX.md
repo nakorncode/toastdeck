@@ -4,6 +4,7 @@
 
 ## Finished
 
+- [Windows toast notifications are captured and queued](20261207-1139-toast-capture/report.md)
 - [toastdeck.exe carries the toastdeck icon and Windows resources](20261207-1132-brand-icon-set/report.md)
 - [toastdeck builds as a light Rust project with CI, a license and a README](20261207-1129-rust-project-skeleton/report.md)
 

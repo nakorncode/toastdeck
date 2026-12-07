@@ -15,7 +15,7 @@ Highest id used: R12
 
 | ID | Item | Work | Status |
 |---|---|---|---|
-| R3 | Windows toast notifications are captured and queued, so none is lost | 20261207-1139-toast-capture | in progress |
+| R3 | Windows toast notifications are captured and queued, so none is lost | 20261207-1139-toast-capture | done |
 | R4 | Captured toasts stay on screen as stacked cards until dismissed, in a screen corner the user picks | none | not started |
 | R5 | A tray icon with a menu to open settings, clear all cards and quit | none | not started |
 | R6 | Settings for start with Windows (with an optional high priority), how long a card stays (default: until dismissed) and sound on or off | none | not started |
