@@ -1,0 +1,4 @@
+# The C runtime is linked into the program, so it starts on a Windows that has no Visual C++
+# redistributable installed. The setup file ships none.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

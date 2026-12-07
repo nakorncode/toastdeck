@@ -80,6 +80,12 @@ try {
     $extra = @(Get-ChildItem $installDir -Recurse -File).Count - $shipped.Count
     if ($extra -ne 0) { throw "unexpected files after install: $extra" }
 
+    # A clean Windows has no Visual C++ runtime, and the setup file ships none.
+    $bytes = [IO.File]::ReadAllBytes((Join-Path $installDir 'toastdeck.exe'))
+    if ([Text.Encoding]::ASCII.GetString($bytes) -match 'VCRUNTIME\d+\w*\.dll') {
+        throw "the program needs $($Matches[0]), which setup does not ship"
+    }
+
     # A program file that stays in use must stop setup and uninstall before they change anything.
     # The open handle refuses writing and deleting, as a running program does.
     $locked = Join-Path $work 'uninstall-locked.exe'

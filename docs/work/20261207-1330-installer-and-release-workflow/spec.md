@@ -28,6 +28,7 @@ The maintainer has no repeatable way to produce a release.
 | D8 | A pushed tag `vX.Y.Z` that matches the version in `Cargo.toml` builds the installer, writes its SHA-256 and creates a draft GitHub release; a person publishes it | A published release cannot be fully taken back, and checks before the first release are still open | proposed: the roadmap says the workflow publishes; a draft adds one click for safety |
 | D9 | A test variant of the installer, built with `TEST_INSTALL`, writes only into its target folder, and a script installs and removes it there | Proves the file list and the uninstaller without changing the machine | assistant |
 | D10 | No code signing | A certificate costs money | assistant |
+| D11 | The C runtime is linked statically into the program | The setup file ships no Visual C++ runtime, and a clean Windows has none | review finding F3, assistant |
 
 Withdrawn: Inno Setup (not on the maintainer's machine); MSI through WiX (more moving parts);
 installing for all users.
