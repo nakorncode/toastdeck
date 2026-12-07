@@ -20,6 +20,7 @@ use crate::overlay::layout::{Corner, Hit};
 use crate::overlay::window::{self, Overlay, UiMessage};
 use crate::settings::{self, CardDuration, Settings};
 use crate::sound::{self, Tone};
+use crate::theme::ThemeChoice;
 use crate::tray::menu::{MenuState, TrayCommand};
 use crate::tray::window::Tray;
 
@@ -66,6 +67,8 @@ pub enum Change {
     Corner(Corner),
     /// The sound tone is now this tone; the caller plays it as a preview.
     Tone(Tone),
+    /// The colour theme is now this choice.
+    Theme(ThemeChoice),
 }
 
 /// Applies a settings command to `settings` and says what changed. Other commands change nothing.
@@ -103,6 +106,14 @@ pub fn apply_setting(settings: &mut Settings, command: TrayCommand) -> Change {
         TrayCommand::SetTone(tone) => {
             settings.tone = tone;
             Change::Tone(tone)
+        }
+        TrayCommand::SetTheme(theme) => {
+            if settings.theme == theme {
+                Change::None
+            } else {
+                settings.theme = theme;
+                Change::Theme(theme)
+            }
         }
         TrayCommand::RetryAccess | TrayCommand::ClearAll | TrayCommand::Quit => Change::None,
     }
@@ -327,7 +338,8 @@ pub fn apply_command(deck: &mut Deck, command: TrayCommand) -> Outcome {
         | TrayCommand::ToggleSound
         | TrayCommand::SetDuration(_)
         | TrayCommand::SetCorner(_)
-        | TrayCommand::SetTone(_) => Outcome::Setting(command),
+        | TrayCommand::SetTone(_)
+        | TrayCommand::SetTheme(_) => Outcome::Setting(command),
     }
 }
 
@@ -499,6 +511,8 @@ fn apply_settings_command(app: &mut App, command: TrayCommand) {
         Change::HighPriority(on) => autostart::apply_priority(on),
         Change::Sound(_) => {}
         Change::Tone(tone) => sound::play(tone),
+        // The overlay takes its palette from the saved theme; task 04 wires the redraw.
+        Change::Theme(_) => {}
         Change::Duration(duration) => {
             app.overlay.set_timer(duration.limit().is_some());
             redraw = expire_cards(&mut app.deck, &app.settings, SystemTime::now());
@@ -1075,6 +1089,26 @@ mod tests {
             Change::Tone(Tone::Argon)
         );
         assert_eq!(settings.tone, Tone::Argon);
+    }
+
+    #[test]
+    fn set_theme_changes_and_reports() {
+        let mut settings = Settings::default();
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::SetTheme(ThemeChoice::Dark)),
+            Change::Theme(ThemeChoice::Dark)
+        );
+        assert_eq!(settings.theme, ThemeChoice::Dark);
+    }
+
+    #[test]
+    fn set_same_theme_is_none() {
+        let mut settings = Settings::default();
+        assert_eq!(
+            apply_setting(&mut settings, TrayCommand::SetTheme(ThemeChoice::System)),
+            Change::None
+        );
+        assert_eq!(settings.theme, ThemeChoice::System);
     }
 
     #[test]

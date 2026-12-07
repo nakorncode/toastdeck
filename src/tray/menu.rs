@@ -6,6 +6,7 @@ use crate::model::CaptureAccess;
 use crate::overlay::layout::Corner;
 use crate::settings::{CardDuration, Settings};
 use crate::sound::Tone;
+use crate::theme::ThemeChoice;
 
 /// Identifier of the `Retry notification access` menu item.
 pub const ID_RETRY: u32 = 1001;
@@ -25,6 +26,8 @@ pub const ID_DURATION_BASE: u32 = 1100;
 pub const ID_CORNER_BASE: u32 = 1200;
 /// Identifier of the first sound tone choice; the choice with index `i` in [`Tone::ALL`] is `ID_TONE_BASE + i`.
 pub const ID_TONE_BASE: u32 = 1300;
+/// Identifier of the first theme choice; the choice with index `i` in [`ThemeChoice::ALL`] is `ID_THEME_BASE + i`.
+pub const ID_THEME_BASE: u32 = 1400;
 
 /// Longest tooltip Windows accepts, in UTF-16 units.
 pub const TOOLTIP_LIMIT: usize = 127;
@@ -50,6 +53,8 @@ pub enum TrayCommand {
     SetCorner(Corner),
     /// Choose the sound tone; the tone is previewed as well.
     SetTone(Tone),
+    /// Choose the colour theme of the overlay.
+    SetTheme(ThemeChoice),
 }
 
 /// Maps a menu identifier to its command; `None` for any identifier this menu does not own.
@@ -64,8 +69,15 @@ pub fn command_for_id(id: u32) -> Option<TrayCommand> {
         _ => duration_for_id(id)
             .map(TrayCommand::SetDuration)
             .or_else(|| corner_for_id(id).map(TrayCommand::SetCorner))
-            .or_else(|| tone_for_id(id).map(TrayCommand::SetTone)),
+            .or_else(|| tone_for_id(id).map(TrayCommand::SetTone))
+            .or_else(|| theme_for_id(id).map(TrayCommand::SetTheme)),
     }
+}
+
+/// The colour theme whose radio item has identifier `id`, if any.
+fn theme_for_id(id: u32) -> Option<ThemeChoice> {
+    let index = id.checked_sub(ID_THEME_BASE)?;
+    ThemeChoice::ALL.get(index as usize).copied()
 }
 
 /// The sound tone whose radio item has identifier `id`, if any.
@@ -115,6 +127,13 @@ pub fn id_for_command(command: TrayCommand) -> u32 {
                 .position(|candidate| *candidate == tone)
                 .unwrap_or(0);
             ID_TONE_BASE + index as u32
+        }
+        TrayCommand::SetTheme(theme) => {
+            let index = ThemeChoice::ALL
+                .iter()
+                .position(|candidate| *candidate == theme)
+                .unwrap_or(0);
+            ID_THEME_BASE + index as u32
         }
     }
 }
@@ -197,7 +216,7 @@ pub fn menu_items(state: MenuState) -> Vec<MenuItem> {
     ]
 }
 
-/// The items of the `Settings` submenu: three check items, a tone submenu, a separator and two radio submenus.
+/// The items of the `Settings` submenu: three check items, a tone submenu, a separator and three radio submenus.
 fn settings_items(settings: &Settings) -> Vec<MenuItem> {
     vec![
         MenuItem::Check {
@@ -228,7 +247,24 @@ fn settings_items(settings: &Settings) -> Vec<MenuItem> {
             label: "Screen corner",
             items: corner_items(settings.corner),
         },
+        MenuItem::Submenu {
+            label: "Theme",
+            items: theme_items(settings.theme),
+        },
     ]
+}
+
+/// One radio item per colour theme, in [`ThemeChoice::ALL`] order; `current` is selected.
+fn theme_items(current: ThemeChoice) -> Vec<MenuItem> {
+    ThemeChoice::ALL
+        .iter()
+        .enumerate()
+        .map(|(index, theme)| MenuItem::Radio {
+            id: ID_THEME_BASE + index as u32,
+            label: theme.label(),
+            selected: *theme == current,
+        })
+        .collect()
 }
 
 /// One radio item per card duration, in [`CardDuration::ALL`] order; `current` is selected.
@@ -429,7 +465,7 @@ mod tests {
         };
         let items = menu_items(with_settings(settings));
         let entries = submenu(&items, "Settings");
-        assert_eq!(entries.len(), 7);
+        assert_eq!(entries.len(), 8);
         assert_eq!(
             entries[0],
             MenuItem::Check {
@@ -476,6 +512,52 @@ mod tests {
                 ..
             }
         ));
+        assert!(matches!(
+            entries[7],
+            MenuItem::Submenu { label: "Theme", .. }
+        ));
+    }
+
+    #[test]
+    fn theme_radio_marks_only_the_current_choice() {
+        for current in ThemeChoice::ALL {
+            let settings = Settings {
+                theme: current,
+                ..Settings::default()
+            };
+            let items = menu_items(with_settings(settings));
+            let themes = submenu(submenu(&items, "Settings"), "Theme");
+            let labels: Vec<&str> = themes
+                .iter()
+                .filter_map(|item| match item {
+                    MenuItem::Radio { label, .. } => Some(*label),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(labels, ["System", "Light", "Dark"]);
+            let selected: Vec<&str> = themes
+                .iter()
+                .filter_map(|item| match item {
+                    MenuItem::Radio {
+                        label,
+                        selected: true,
+                        ..
+                    } => Some(*label),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(selected, [current.label()], "current {current:?}");
+        }
+    }
+
+    #[test]
+    fn theme_ids_follow_list_order() {
+        assert_eq!(ID_THEME_BASE, 1400);
+        for (index, theme) in ThemeChoice::ALL.into_iter().enumerate() {
+            let command = TrayCommand::SetTheme(theme);
+            assert_eq!(id_for_command(command), ID_THEME_BASE + index as u32);
+            assert_eq!(command_for_id(id_for_command(command)), Some(command));
+        }
     }
 
     #[test]
@@ -656,12 +738,13 @@ mod tests {
             card_duration: CardDuration::Minute,
             corner: Corner::TopLeft,
             tone: Tone::Vega,
+            theme: ThemeChoice::Light,
         };
         for menu in [state(CaptureAccess::Denied, 0), with_settings(settings)] {
             let mut ids = Vec::new();
             collect_ids(&menu_items(menu), &mut ids);
-            // Retry, clear all, three checks, five durations, four corners, eight tones and quit.
-            assert_eq!(ids.len(), 23);
+            // Retry, clear all, three checks, five durations, four corners, eight tones, three themes and quit.
+            assert_eq!(ids.len(), 26);
             let mut unique = ids.clone();
             unique.sort_unstable();
             unique.dedup();
@@ -674,7 +757,7 @@ mod tests {
 
     #[test]
     fn unknown_id_is_not_a_command() {
-        for id in [0, 1000, 1007, 1099, 1105, 1204, 1308, u32::MAX] {
+        for id in [0, 1000, 1007, 1099, 1105, 1204, 1308, 1403, u32::MAX] {
             assert_eq!(command_for_id(id), None, "id {id}");
         }
     }

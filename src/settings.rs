@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use crate::overlay::layout::Corner;
 use crate::sound::Tone;
+use crate::theme::ThemeChoice;
 
 /// The file name of the settings inside the settings folder.
 pub const SETTINGS_FILE: &str = "settings.txt";
@@ -103,6 +104,8 @@ pub struct Settings {
     pub corner: Corner,
     /// The tone a new card plays when sound is on.
     pub tone: Tone,
+    /// The colour theme of the overlay.
+    pub theme: ThemeChoice,
 }
 
 impl Default for Settings {
@@ -114,6 +117,7 @@ impl Default for Settings {
             sound: true,
             corner: Corner::default(),
             tone: Tone::default(),
+            theme: ThemeChoice::default(),
         }
     }
 }
@@ -172,6 +176,11 @@ pub fn parse(text: &str) -> Settings {
                     settings.tone = tone;
                 }
             }
+            "theme" => {
+                if let Some(theme) = ThemeChoice::parse(value) {
+                    settings.theme = theme;
+                }
+            }
             _ => {}
         }
     }
@@ -187,13 +196,15 @@ pub fn render(settings: &Settings) -> String {
          card_duration={}\n\
          sound={}\n\
          corner={}\n\
-         tone={}\n",
+         tone={}\n\
+         theme={}\n",
         settings.start_with_windows,
         settings.high_priority,
         settings.card_duration.name(),
         settings.sound,
         settings.corner.name(),
         settings.tone.name(),
+        settings.theme.name(),
     )
 }
 
@@ -292,6 +303,7 @@ mod tests {
             sound: false,
             corner: Corner::TopLeft,
             tone: Tone::Capella,
+            theme: ThemeChoice::Dark,
         }
     }
 
@@ -304,7 +316,20 @@ mod tests {
         assert!(settings.sound);
         assert_eq!(settings.corner, Corner::BottomRight);
         assert_eq!(settings.tone, Tone::Argon);
+        assert_eq!(settings.theme, ThemeChoice::System);
         assert_eq!(CardDuration::default(), CardDuration::UntilDismissed);
+    }
+
+    #[test]
+    fn theme_is_parsed_and_rendered() {
+        assert_eq!(parse("theme=dark\n").theme, ThemeChoice::Dark);
+        assert_eq!(parse("theme=LIGHT\n").theme, ThemeChoice::Light);
+        assert_eq!(parse("theme=blue\n").theme, ThemeChoice::System);
+        let settings = Settings {
+            theme: ThemeChoice::Light,
+            ..Settings::default()
+        };
+        assert!(render(&settings).contains("theme=light\n"));
     }
 
     #[test]
@@ -339,7 +364,8 @@ mod tests {
              card_duration=1m\n\
              sound=false\n\
              corner=top-left\n\
-             tone=capella\n"
+             tone=capella\n\
+             theme=dark\n"
         );
     }
 

@@ -25,7 +25,7 @@ Highest id used: R12
 
 | ID | Item | Work | Status |
 |---|---|---|---|
-| R8 | Cards look refined: spacing, light and dark themes, subtle animation | 20261207-1303-card-polish-themes-and-animation | specified |
+| R8 | Cards look refined: spacing, light and dark themes, subtle animation | 20261207-1303-card-polish-themes-and-animation | in progress |
 | R9 | Find out whether the native Windows toast banner can be hidden safely, and decide whether to offer it as a setting | none | not started |
 | R10 | A one-click installer and a release workflow that publishes it | none | not started |
 | R11 | The app keeps a small log that cannot grow without limit | none | not started |
