@@ -12,9 +12,12 @@ use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use crate::bus::Mailbox;
 use crate::capture::listener::{read_or_request_access, Capture};
 use crate::deck::Deck;
+use crate::instance;
 use crate::model::{CaptureAccess, Event, Toast};
 use crate::overlay::layout::{Corner, Hit};
 use crate::overlay::window::{self, Overlay, UiMessage};
+use crate::tray::menu::{MenuState, TrayCommand};
+use crate::tray::window::Tray;
 
 /// Longest application id accepted, in bytes (ids are ASCII, so bytes are characters).
 const MAX_APP_ID_LEN: usize = 256;
@@ -32,6 +35,10 @@ struct App {
     hover: Option<Hit>,
     /// Where the pointer last was over the window, in client pixels; `None` when it left.
     pointer: Option<(i32, i32)>,
+    /// Capture access as last reported by the capture thread; unspecified until the first report.
+    access: CaptureAccess,
+    /// The notification-area icon; `None` when the tray could not be created.
+    tray: Option<Tray>,
 }
 
 /// What a click on a card or button asks for.
@@ -174,11 +181,58 @@ pub fn demo_toasts() -> Vec<Toast> {
     ]
 }
 
+/// What a tray command asks the application to do after it is applied to the deck.
+#[derive(Debug, PartialEq)]
+pub enum Outcome {
+    /// The command was applied; true when the deck changed.
+    Changed(bool),
+    /// Capture access should be requested again.
+    RetryAccess,
+    /// The application should end.
+    Quit,
+}
+
+/// Applies a tray command to the deck and returns what else it asks for.
+pub fn apply_command(deck: &mut Deck, command: TrayCommand) -> Outcome {
+    match command {
+        TrayCommand::ClearAll => Outcome::Changed(deck.dismiss_all() > 0),
+        TrayCommand::RetryAccess => Outcome::RetryAccess,
+        TrayCommand::Quit => Outcome::Quit,
+    }
+}
+
+/// The tray state for the current capture access and deck.
+pub fn menu_state(access: CaptureAccess, deck: &Deck) -> MenuState {
+    MenuState {
+        access,
+        cards: deck.len(),
+    }
+}
+
+/// The capture access carried by `event`; `None` for every other event.
+pub fn access_of(event: &Event) -> Option<CaptureAccess> {
+    match event {
+        Event::Access(access) => Some(*access),
+        _ => None,
+    }
+}
+
 /// Runs the application until the overlay closes and returns the exit code.
 ///
-/// Returns 1 when the overlay window cannot be created. The capture thread stops when
-/// this function returns.
+/// Returns 1 when the overlay window cannot be created, and 0 without starting anything when
+/// another normal start is already running. The capture thread stops when this function
+/// returns. `demo` runs skip the single-instance check.
 pub fn run(corner: Corner, demo: bool) -> i32 {
+    // The guard lives until this function returns, so the name stays taken while the app runs.
+    let _guard = if demo {
+        None
+    } else {
+        match instance::acquire(instance::MUTEX_NAME) {
+            Some(guard) => Some(guard),
+            None => return 0,
+        }
+    };
+
     let overlay = match Overlay::new(corner) {
         Ok(overlay) => overlay,
         Err(error) => {
@@ -190,7 +244,8 @@ pub fn run(corner: Corner, demo: bool) -> i32 {
     let mailbox: Arc<Mailbox<Event>> = Arc::new(Mailbox::new());
     let wake = overlay.wake_handle();
     mailbox.set_waker(move || wake.wake());
-    let _capture = Capture::start(Arc::clone(&mailbox));
+    // Shared with the tray callback, which retries the capture access.
+    let capture = Arc::new(Capture::start(Arc::clone(&mailbox)));
 
     let mut deck = Deck::new();
     if demo {
@@ -203,6 +258,8 @@ pub fn run(corner: Corner, demo: bool) -> i32 {
         overlay,
         hover: None,
         pointer: None,
+        access: CaptureAccess::Unspecified,
+        tray: None,
     };
     app.overlay.render(app.deck.toasts(), app.hover);
 
@@ -217,11 +274,56 @@ pub fn run(corner: Corner, demo: bool) -> i32 {
         }
     }));
 
+    let tray_state = Rc::clone(&state);
+    let tray_capture = Arc::clone(&capture);
+    let on_command = Box::new(move |command: TrayCommand| {
+        // A command that arrives while the state is busy is ignored, as the overlay does.
+        if let Ok(mut app) = tray_state.try_borrow_mut() {
+            handle_command(&mut app, command, &tray_capture);
+        }
+    });
+    match Tray::new(on_command) {
+        Ok(tray) => {
+            if let Ok(mut app) = state.try_borrow_mut() {
+                app.tray = Some(tray);
+                sync_tray(&mut app);
+            }
+        }
+        Err(error) => {
+            eprintln!("toastdeck: could not create the tray icon, running without it: {error}");
+        }
+    }
+
     let code = window::run_message_loop();
 
+    // The tray goes first: its icon is removed and its callback, which holds the state, is released.
+    if let Ok(mut app) = state.try_borrow_mut() {
+        app.tray = None;
+    }
     // Dropping the handler releases the overlay, which destroys its window.
     window::set_handler(Box::new(|_| {}));
     code
+}
+
+/// Tells the tray the card count and capture access, so its tooltip and menu match the app.
+fn sync_tray(app: &mut App) {
+    let state = menu_state(app.access, &app.deck);
+    if let Some(tray) = app.tray.as_mut() {
+        tray.set_state(state);
+    }
+}
+
+/// Applies a command from the tray menu. Every change ends with a redraw.
+fn handle_command(app: &mut App, command: TrayCommand, capture: &Capture) {
+    match apply_command(&mut app.deck, command) {
+        Outcome::Changed(true) => {
+            sync_tray(app);
+            redraw_after_change(app);
+        }
+        Outcome::Changed(false) => {}
+        Outcome::RetryAccess => capture.retry(),
+        Outcome::Quit => window::quit(),
+    }
 }
 
 /// Redraws after the deck changed, then looks again at what is under the pointer.
@@ -241,8 +343,16 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
     match message {
         UiMessage::Wake => {
             let mut changed = false;
+            let mut access_seen = false;
             for event in mailbox.drain() {
+                if let Some(access) = access_of(&event) {
+                    app.access = access;
+                    access_seen = true;
+                }
                 changed |= apply_event(&mut app.deck, event, read_or_request_access);
+            }
+            if changed || access_seen {
+                sync_tray(app);
             }
             if changed {
                 redraw_after_change(app);
@@ -272,6 +382,7 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
                 None => false,
             };
             if changed {
+                sync_tray(app);
                 redraw_after_change(app);
             }
         }
@@ -469,6 +580,94 @@ mod tests {
         assert!(apply_action(&mut deck, &Action::DismissAll));
         assert_eq!(ids(&deck), ["s"]);
         assert!(!apply_action(&mut deck, &Action::DismissAll));
+    }
+
+    #[test]
+    fn clear_all_command_dismisses_non_sticky_cards() {
+        let mut deck = Deck::new();
+        deck.push(app_toast("a", None));
+        deck.push(Toast::status("s", "toastdeck", "Sticky", true));
+        deck.push(app_toast("b", None));
+        assert_eq!(
+            apply_command(&mut deck, TrayCommand::ClearAll),
+            Outcome::Changed(true)
+        );
+        assert_eq!(ids(&deck), ["s"]);
+    }
+
+    #[test]
+    fn clear_all_command_with_only_sticky_cards_changes_nothing() {
+        let mut deck = Deck::new();
+        deck.push(Toast::status("s", "toastdeck", "Sticky", true));
+        assert_eq!(
+            apply_command(&mut deck, TrayCommand::ClearAll),
+            Outcome::Changed(false)
+        );
+        assert_eq!(ids(&deck), ["s"]);
+    }
+
+    #[test]
+    fn retry_command_asks_for_retry() {
+        let mut deck = Deck::new();
+        assert_eq!(
+            apply_command(&mut deck, TrayCommand::RetryAccess),
+            Outcome::RetryAccess
+        );
+    }
+
+    #[test]
+    fn quit_command_asks_to_quit() {
+        let mut deck = Deck::new();
+        assert_eq!(apply_command(&mut deck, TrayCommand::Quit), Outcome::Quit);
+    }
+
+    #[test]
+    fn access_event_is_read() {
+        assert_eq!(
+            access_of(&Event::Access(CaptureAccess::Denied)),
+            Some(CaptureAccess::Denied)
+        );
+    }
+
+    #[test]
+    fn other_events_have_no_access() {
+        let (reply, _answer) = mpsc::channel();
+        assert_eq!(
+            access_of(&Event::Push {
+                toast: app_toast("a", None),
+                sound: false,
+            }),
+            None
+        );
+        assert_eq!(access_of(&Event::Remove("a".to_string())), None);
+        assert_eq!(
+            access_of(&Event::AccessRequest {
+                force: false,
+                reply,
+            }),
+            None
+        );
+    }
+
+    #[test]
+    fn menu_state_counts_the_cards() {
+        let mut deck = Deck::new();
+        assert_eq!(
+            menu_state(CaptureAccess::Allowed, &deck),
+            MenuState {
+                access: CaptureAccess::Allowed,
+                cards: 0,
+            }
+        );
+        deck.push(app_toast("a", None));
+        deck.push(app_toast("b", None));
+        assert_eq!(
+            menu_state(CaptureAccess::Denied, &deck),
+            MenuState {
+                access: CaptureAccess::Denied,
+                cards: 2,
+            }
+        );
     }
 
     #[test]
