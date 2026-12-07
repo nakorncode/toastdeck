@@ -60,18 +60,44 @@ Function ${PREFIX}CloseApp
     IntOp $1 $1 + 1
     IntCmp $1 20 done next done
   done:
-  ; The process needs a moment after its window is gone before the file is free.
-  Sleep 500
 FunctionEnd
 !macroend
 !insertmacro DefineCloseApp ""
 !insertmacro DefineCloseApp "un."
 !endif
 
+; Waits about five seconds for the installed program to be writable, because the process needs a
+; moment after its window is gone. Stops setup or uninstall before any change when it stays in use:
+; a silent run would otherwise skip the file and still report success. Touches only the target
+; folder, so the test variant runs it too.
+!macro DefineRequireFreeExe PREFIX
+Function ${PREFIX}RequireFreeExe
+  StrCpy $1 0
+  next:
+    IfFileExists "$INSTDIR\toastdeck.exe" 0 free
+    ClearErrors
+    FileOpen $0 "$INSTDIR\toastdeck.exe" a
+    IfErrors 0 opened
+    IntOp $1 $1 + 1
+    IntCmp $1 20 busy 0 busy
+    Sleep 250
+    Goto next
+  busy:
+    MessageBox MB_OK|MB_ICONSTOP "toastdeck is still running. Quit it and try again." /SD IDOK
+    Abort "toastdeck is still running."
+  opened:
+    FileClose $0
+  free:
+FunctionEnd
+!macroend
+!insertmacro DefineRequireFreeExe ""
+!insertmacro DefineRequireFreeExe "un."
+
 Section "Install"
 !ifndef TEST_INSTALL
   Call CloseApp
 !endif
+  Call RequireFreeExe
 
   SetOutPath "$INSTDIR\sounds\wav"
   File "${REPO}\assets\sounds\wav\NOTICE.md"
@@ -110,7 +136,10 @@ FunctionEnd
 Section "Uninstall"
 !ifndef TEST_INSTALL
   Call un.CloseApp
+!endif
+  Call un.RequireFreeExe
 
+!ifndef TEST_INSTALL
   ; Remove the start-with-Windows entry only when it starts this installation.
   ReadRegStr $0 HKCU "${RUN_KEY}" "toastdeck"
   StrCmp $0 '"$INSTDIR\toastdeck.exe"' 0 +2

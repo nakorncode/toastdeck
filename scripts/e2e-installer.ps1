@@ -75,6 +75,25 @@ try {
     $extra = @(Get-ChildItem $installDir -Recurse -File).Count - $shipped.Count
     if ($extra -ne 0) { throw "unexpected files after install: $extra" }
 
+    # A program file that stays in use must stop setup and uninstall before they change anything.
+    # The open handle refuses writing and deleting, as a running program does.
+    $locked = Join-Path $work 'uninstall-locked.exe'
+    Copy-Item (Join-Path $installDir 'uninstall.exe') $locked
+    $handle = [IO.File]::Open((Join-Path $installDir 'toastdeck.exe'), 'Open', 'Read', 'Read')
+    try {
+        foreach ($run in @(@($test, "/S /D=$installDir"), @($locked, "/S _?=$installDir"))) {
+            $process = Start-Process -FilePath $run[0] -ArgumentList $run[1] -PassThru -Wait
+            if ($process.ExitCode -eq 0) { throw "$($run[0]) succeeded with the program in use" }
+        }
+        foreach ($file in $shipped) {
+            if (-not (Test-Path (Join-Path $installDir $file))) {
+                throw "removed while the program was in use: $file"
+            }
+        }
+    } finally {
+        $handle.Dispose()
+    }
+
     # A copy of the uninstaller with _?= waits until done and can remove the installed one.
     $uninstaller = Join-Path $work 'uninstall-copy.exe'
     Copy-Item (Join-Path $installDir 'uninstall.exe') $uninstaller
