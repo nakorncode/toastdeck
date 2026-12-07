@@ -30,7 +30,10 @@ const DENIED_ID: &str = "capture-denied";
 const DENIED_TEXT: &str = "Notification access is off. Use the tray menu to retry.";
 const ACCESS_TIMEOUT: Duration = Duration::from_secs(10);
 const SUBSCRIBED_ROUND: Duration = Duration::from_secs(5);
-const POLLING_ROUND: Duration = Duration::from_millis(500);
+/// Used when Windows does not send change events, which is the case for an unpackaged
+/// program. Listing the notifications costs processor time, so this trades a little
+/// delay for an app that stays light.
+const POLLING_ROUND: Duration = Duration::from_millis(1500);
 /// How long to wait before asking again while access is denied or unspecified,
 /// so a dismissed prompt does not come back every half second. A tray "retry"
 /// skips the wait.
