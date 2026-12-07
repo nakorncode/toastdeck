@@ -17,14 +17,16 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
     GetCursorPos, GetSystemMetrics, LoadIconW, LoadImageW, PostMessageW, RegisterClassExW,
-    RegisterWindowMessageW, SetForegroundWindow, TrackPopupMenu, HICON, HWND_MESSAGE,
-    IDI_APPLICATION, IMAGE_ICON, LR_SHARED, MF_GRAYED, MF_SEPARATOR, MF_STRING, SM_CXSMICON,
-    SM_CYSMICON, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_STYLE, WM_APP, WM_COMMAND,
-    WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSEXW,
+    RegisterWindowMessageW, SetForegroundWindow, TrackPopupMenu, HICON, HMENU, HWND_MESSAGE,
+    IDI_APPLICATION, IMAGE_ICON, LR_SHARED, MF_CHECKED, MF_GRAYED, MF_POPUP, MF_SEPARATOR,
+    MF_STRING, SM_CXSMICON, SM_CYSMICON, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+    WINDOW_STYLE, WM_APP, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONUP, WM_NULL,
+    WM_RBUTTONUP, WNDCLASSEXW,
 };
 
 use super::menu::{self, MenuItem, MenuState, TrayCommand};
 use crate::model::CaptureAccess;
+use crate::settings::Settings;
 
 /// The class name of the tray window; the end-to-end script finds the window by it.
 pub const TRAY_CLASS: &str = "ToastdeckTray";
@@ -45,9 +47,7 @@ thread_local! {
     /// The callback of this thread's tray.
     static HANDLER: RefCell<Option<CommandHandler>> = const { RefCell::new(None) };
     /// The state the next menu and the tooltip are built from.
-    static STATE: Cell<MenuState> = const {
-        Cell::new(MenuState { access: CaptureAccess::Unspecified, cards: 0 })
-    };
+    static STATE: Cell<MenuState> = Cell::new(initial_state());
     /// The message id of `TaskbarCreated`; zero until the tray is created.
     static TASKBAR_MESSAGE: Cell<u32> = const { Cell::new(0) };
     /// True while the popup menu is open, so a second click message queued by the shell during
@@ -147,11 +147,12 @@ pub fn tip_units(text: &str) -> [u16; 128] {
     units
 }
 
-/// The state before the app reports anything: access unknown, no cards.
+/// The state before the app reports anything: access unknown, no cards, default settings.
 fn initial_state() -> MenuState {
     MenuState {
         access: CaptureAccess::Unspecified,
         cards: 0,
+        settings: Settings::default(),
     }
 }
 
@@ -246,24 +247,61 @@ fn show_menu(hwnd: HWND) {
     MENU_OPEN.with(|open| open.set(false));
 }
 
-/// Builds and tracks one popup menu, then runs the chosen command.
-fn show_menu_once(hwnd: HWND) {
-    let state = STATE.with(|cell| cell.get());
-    // SAFETY: CreatePopupMenu takes no pointers; the menu is destroyed below.
-    let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
-        return;
-    };
-    for item in menu::menu_items(state) {
+/// Appends `items` to `menu`. Each submenu is built recursively and owned by its parent menu, so
+/// destroying the top menu releases it too; a submenu that cannot be appended is destroyed here.
+fn append_items(menu: HMENU, items: &[MenuItem]) {
+    for item in items {
         match item {
             MenuItem::Command { id, label, enabled } => {
-                let flags = if enabled {
+                let flags = if *enabled {
                     MF_STRING
                 } else {
                     MF_STRING | MF_GRAYED
                 };
                 let text = wide_nul(label);
                 // SAFETY: the label buffer is NUL-terminated and lives for the call.
-                let _ = unsafe { AppendMenuW(menu, flags, id as usize, PCWSTR(text.as_ptr())) };
+                let _ = unsafe { AppendMenuW(menu, flags, *id as usize, PCWSTR(text.as_ptr())) };
+            }
+            MenuItem::Check { id, label, checked } => {
+                let flags = if *checked {
+                    MF_STRING | MF_CHECKED
+                } else {
+                    MF_STRING
+                };
+                let text = wide_nul(label);
+                // SAFETY: the label buffer is NUL-terminated and lives for the call.
+                let _ = unsafe { AppendMenuW(menu, flags, *id as usize, PCWSTR(text.as_ptr())) };
+            }
+            MenuItem::Radio {
+                id,
+                label,
+                selected,
+            } => {
+                let flags = if *selected {
+                    MF_STRING | MF_CHECKED
+                } else {
+                    MF_STRING
+                };
+                let text = wide_nul(label);
+                // SAFETY: the label buffer is NUL-terminated and lives for the call.
+                let _ = unsafe { AppendMenuW(menu, flags, *id as usize, PCWSTR(text.as_ptr())) };
+            }
+            MenuItem::Submenu { label, items } => {
+                // SAFETY: CreatePopupMenu takes no pointers; the handle is owned by `menu` once appended.
+                let Ok(submenu) = (unsafe { CreatePopupMenu() }) else {
+                    continue;
+                };
+                append_items(submenu, items);
+                let text = wide_nul(label);
+                // SAFETY: the label buffer is NUL-terminated and lives for the call; on failure the
+                // submenu is not owned by `menu`, so it is destroyed here.
+                let appended = unsafe {
+                    AppendMenuW(menu, MF_POPUP, submenu.0 as usize, PCWSTR(text.as_ptr()))
+                };
+                if appended.is_err() {
+                    // SAFETY: the submenu was created above and is not attached to any menu.
+                    let _ = unsafe { DestroyMenu(submenu) };
+                }
             }
             MenuItem::Separator => {
                 // SAFETY: a separator takes no text, so the null pointer is never read.
@@ -271,6 +309,16 @@ fn show_menu_once(hwnd: HWND) {
             }
         }
     }
+}
+
+/// Builds and tracks one popup menu, then runs the chosen command.
+fn show_menu_once(hwnd: HWND) {
+    let state = STATE.with(|cell| cell.get());
+    // SAFETY: CreatePopupMenu takes no pointers; the menu is destroyed below.
+    let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
+        return;
+    };
+    append_items(menu, &menu::menu_items(state));
 
     let mut cursor = POINT::default();
     // SAFETY: the point is a local that lives for the call.
@@ -361,6 +409,8 @@ mod tests {
     use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_COMMAND};
 
     use crate::model::CaptureAccess;
+    use crate::overlay::layout::Corner;
+    use crate::settings::{CardDuration, Settings};
     use crate::tray::menu::{self, MenuState, TrayCommand};
 
     #[test]
@@ -434,10 +484,35 @@ mod tests {
         tray.set_state(MenuState {
             access: CaptureAccess::Allowed,
             cards: 0,
+            settings: Settings::default(),
         });
         tray.set_state(MenuState {
             access: CaptureAccess::Allowed,
             cards: 3,
+            settings: Settings::default(),
         });
+    }
+
+    #[test]
+    #[ignore = "needs a desktop session"]
+    fn wm_command_reaches_the_callback_for_a_setting() {
+        let seen: Rc<RefCell<Vec<TrayCommand>>> = Rc::new(RefCell::new(Vec::new()));
+        let sink = Rc::clone(&seen);
+        let tray = Tray::new(Box::new(move |command| sink.borrow_mut().push(command)))
+            .expect("tray created");
+        let hwnd = HWND(tray.hwnd_value() as *mut c_void);
+
+        for (id, expected) in [
+            (menu::ID_SOUND, TrayCommand::ToggleSound),
+            (
+                menu::ID_DURATION_BASE + 1,
+                TrayCommand::SetDuration(CardDuration::Seconds30),
+            ),
+            (menu::ID_CORNER_BASE, TrayCommand::SetCorner(Corner::ALL[0])),
+        ] {
+            // SAFETY: the window belongs to the tray, which lives until the end of the test.
+            unsafe { SendMessageW(hwnd, WM_COMMAND, Some(WPARAM(id as usize)), Some(LPARAM(0))) };
+            assert_eq!(seen.borrow().last(), Some(&expected), "id {id}");
+        }
     }
 }

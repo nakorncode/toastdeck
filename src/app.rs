@@ -198,6 +198,12 @@ pub fn apply_command(deck: &mut Deck, command: TrayCommand) -> Outcome {
         TrayCommand::ClearAll => Outcome::Changed(deck.dismiss_all() > 0),
         TrayCommand::RetryAccess => Outcome::RetryAccess,
         TrayCommand::Quit => Outcome::Quit,
+        // Settings commands are not applied yet; the wiring task replaces this arm.
+        TrayCommand::ToggleStartWithWindows
+        | TrayCommand::ToggleHighPriority
+        | TrayCommand::ToggleSound
+        | TrayCommand::SetDuration(_)
+        | TrayCommand::SetCorner(_) => Outcome::Changed(false),
     }
 }
 
@@ -206,6 +212,7 @@ pub fn menu_state(access: CaptureAccess, deck: &Deck) -> MenuState {
     MenuState {
         access,
         cards: deck.len(),
+        settings: crate::settings::Settings::default(),
     }
 }
 
@@ -657,6 +664,7 @@ mod tests {
             MenuState {
                 access: CaptureAccess::Allowed,
                 cards: 0,
+                settings: crate::settings::Settings::default(),
             }
         );
         deck.push(app_toast("a", None));
@@ -666,6 +674,7 @@ mod tests {
             MenuState {
                 access: CaptureAccess::Denied,
                 cards: 2,
+                settings: crate::settings::Settings::default(),
             }
         );
     }
