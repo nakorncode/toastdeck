@@ -4,6 +4,7 @@
 
 ## Finished
 
+- [Install toastdeck with one click, and release it from a version tag](20261207-1330-installer-and-release-workflow/report.md)
 - [Know whether toastdeck can hide the Windows toast banner, and say so](20261207-1326-native-banner-investigation/report.md)
 - [Refined cards: light and dark themes, a readable header, spacing and a subtle appear animation](20261207-1303-card-polish-themes-and-animation/report.md)
 - [A set of free notification sounds ships with the app and plays when a card appears](20261207-1254-notification-sounds/report.md)
@@ -20,6 +21,7 @@ None.
 
 ## Proposed decisions
 
+- [Install toastdeck with one click, and release it from a version tag](20261207-1330-installer-and-release-workflow/spec.md): D8 A pushed tag `vX.Y.Z` that matches the version in `Cargo.toml` builds the installer, writes its SHA-256 and creates a draft GitHub release; a person publishes it
 - [Know whether toastdeck can hide the Windows toast banner, and say so](20261207-1326-native-banner-investigation/spec.md): D1 toastdeck offers no setting that hides the Windows banner, and writes no Windows notification setting
 - [Refined cards: light and dark themes, a readable header, spacing and a subtle appear animation](20261207-1303-card-polish-themes-and-animation/spec.md): D3 The look: a rounded card (radius 12) with a thin border and a soft drop shadow, a 3 DIP accent bar in the brand indigo on the left edge, a header drawn on its own rounded backdrop, and a little more air between lines
 - [A set of free notification sounds ships with the app and plays when a card appears](20261207-1254-notification-sounds/spec.md): D1 The app offers eight tones: Acrux, Adara, Altair, Alya, Antares, Argon, Capella and Vega, with Argon as the default

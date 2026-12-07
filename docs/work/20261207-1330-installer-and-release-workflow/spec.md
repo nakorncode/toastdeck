@@ -1,6 +1,6 @@
 ---
 id: 20261207-1330-installer-and-release-workflow
-status: active
+status: done
 created: 2026-12-07T13:30:44+07:00
 kind: feature
 ---
