@@ -29,7 +29,7 @@ Highest id used: R12
 | R9 | Find out whether the native Windows toast banner can be hidden safely, and decide whether to offer it as a setting | 20261207-1326-native-banner-investigation | done |
 | R10 | A one-click installer and a release workflow that publishes it | 20261207-1330-installer-and-release-workflow | done |
 | R11 | The app keeps a small log that cannot grow without limit | 20261207-1340-bounded-log-file | done |
-| R12 | Documentation for users and for contributors | 20261207-1347-user-and-contributor-docs | specified |
+| R12 | Documentation for users and for contributors | 20261207-1347-user-and-contributor-docs | in progress |
 
 ## Notes
 

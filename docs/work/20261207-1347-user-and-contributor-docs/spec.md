@@ -1,6 +1,6 @@
 ---
 id: 20261207-1347-user-and-contributor-docs
-status: open
+status: active
 created: 2026-12-07T13:47:37+07:00
 kind: chore
 ---
