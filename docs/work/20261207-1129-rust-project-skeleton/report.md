@@ -19,10 +19,10 @@ toastdeck is now a small Rust project that builds, tests and lints clean, with n
 
 | Acceptance | Proof | Evidence |
 |---|---|---|
-| `cargo test --locked` passes incl. `tests/smoke.rs` | ran | task 01 |
-| fmt check and clippy `-D warnings` pass | ran | task 01 |
-| `cargo build --release --locked` produces `toastdeck.exe` | ran | task 01 |
-| `cargo tree --locked --depth 1` lists only `toastdeck` | ran | task 01 |
+| `cargo test --locked` passes incl. `tests/smoke.rs` | ran | evidence/task-01.md |
+| fmt check and clippy `-D warnings` pass | ran | evidence/task-01.md |
+| `cargo build --release --locked` produces `toastdeck.exe` | ran | evidence/task-01.md |
+| `cargo tree --locked --depth 1` lists only `toastdeck` | ran | evidence/task-01.md |
 | `ci.yml` runs the four checks of D7 | read | ci.yml read: job `check` on windows-latest, push to main and pull_request, `contents: read`, only `actions/checkout@v4` |
 | `LICENSE` is MIT of D2; README names build steps, dependency rule, license | read | LICENSE text and README read; sound notice files referenced by README exist |
 
