@@ -4,6 +4,7 @@
 
 ## Finished
 
+- [toastdeck.exe carries the toastdeck icon and Windows resources](20261207-1132-brand-icon-set/report.md)
 - [toastdeck builds as a light Rust project with CI, a license and a README](20261207-1129-rust-project-skeleton/report.md)
 
 ## Needs a person
@@ -12,7 +13,7 @@ None.
 
 ## Proposed decisions
 
-None.
+- [toastdeck.exe carries the toastdeck icon and Windows resources](20261207-1132-brand-icon-set/spec.md): D2 The executable and tray icon use the dark-surface version of the logo (`variant-03-pinned-solid-dark.svg`)
 
 ## Set aside
 

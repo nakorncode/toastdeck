@@ -1,6 +1,6 @@
 ---
 id: 20261207-1132-brand-icon-set
-status: active
+status: done
 created: 2026-12-07T11:32:00+07:00
 kind: feature
 ---
@@ -27,10 +27,10 @@ Withdrawn: embedding the resource with a hand-written `.rc` file (needs the Wind
 
 ## Acceptance
 
-- [ ] `node --test scripts/make-ico.test.mjs` passes
-- [ ] `assets/icons/toastdeck.ico` holds seven entries of 16, 24, 32, 48, 64, 128 and 256 px
-- [ ] After `cargo build --locked`, `toastdeck.exe` reports product name `toastdeck`, a file version starting `0.1.0`, shows the logo as its icon and embeds a per-monitor-v2 manifest, proved by `scripts/check-exe-resources.ps1` exiting 0
-- [ ] `cargo test --locked`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` still pass
+- [x] `node --test scripts/make-ico.test.mjs` passes
+- [x] `assets/icons/toastdeck.ico` holds seven entries of 16, 24, 32, 48, 64, 128 and 256 px
+- [x] After `cargo build --locked`, `toastdeck.exe` reports product name `toastdeck`, a file version starting `0.1.0`, shows the logo as its icon and embeds a per-monitor-v2 manifest, proved by `scripts/check-exe-resources.ps1` exiting 0
+- [x] `cargo test --locked`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` still pass
 
 ## Out of scope
 

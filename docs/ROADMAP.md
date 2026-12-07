@@ -9,7 +9,7 @@ Highest id used: R12
 | ID | Item | Work | Status |
 |---|---|---|---|
 | R1 | A Rust project that builds with very few dependencies, with CI (format, lint, tests), a license and a README | 20261207-1129-rust-project-skeleton | done |
-| R2 | The app has its own logo and icon set, built from the chosen pinned-deck mark (tray and executable sizes) | 20261207-1132-brand-icon-set | in progress |
+| R2 | The app has its own logo and icon set, built from the chosen pinned-deck mark (tray and executable sizes) | 20261207-1132-brand-icon-set | done |
 
 ## Core
 
