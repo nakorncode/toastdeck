@@ -30,6 +30,8 @@ struct App {
     overlay: Overlay,
     /// What the pointer is over, as of the last redraw.
     hover: Option<Hit>,
+    /// Where the pointer last was over the window, in client pixels; `None` when it left.
+    pointer: Option<(i32, i32)>,
 }
 
 /// What a click on a card or button asks for.
@@ -200,6 +202,7 @@ pub fn run(corner: Corner, demo: bool) -> i32 {
         deck,
         overlay,
         hover: None,
+        pointer: None,
     };
     app.overlay.render(app.deck.toasts(), app.hover);
 
@@ -221,6 +224,18 @@ pub fn run(corner: Corner, demo: bool) -> i32 {
     code
 }
 
+/// Redraws after the deck changed, then looks again at what is under the pointer.
+///
+/// Cards shift when one is added or removed, so the hover from before the change may name
+/// another card or one that no longer exists.
+fn redraw_after_change(app: &mut App) {
+    app.overlay.render(app.deck.toasts(), None);
+    app.hover = app.pointer.and_then(|(x, y)| app.overlay.hit_test(x, y));
+    if app.hover.is_some() {
+        app.overlay.render(app.deck.toasts(), app.hover);
+    }
+}
+
 /// Handles one message from the window on the UI thread. Every change ends with a redraw.
 fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
     match message {
@@ -230,10 +245,11 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
                 changed |= apply_event(&mut app.deck, event, read_or_request_access);
             }
             if changed {
-                app.overlay.render(app.deck.toasts(), app.hover);
+                redraw_after_change(app);
             }
         }
         UiMessage::MouseMove { x, y } => {
+            app.pointer = Some((x, y));
             let hover = app.overlay.hit_test(x, y);
             if hover != app.hover {
                 app.hover = hover;
@@ -241,6 +257,7 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
             }
         }
         UiMessage::MouseLeave => {
+            app.pointer = None;
             if app.hover.take().is_some() {
                 app.overlay.render(app.deck.toasts(), app.hover);
             }
@@ -255,11 +272,11 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
                 None => false,
             };
             if changed {
-                app.overlay.render(app.deck.toasts(), app.hover);
+                redraw_after_change(app);
             }
         }
         UiMessage::DisplayChanged => {
-            app.overlay.render(app.deck.toasts(), app.hover);
+            redraw_after_change(app);
         }
     }
 }
