@@ -165,6 +165,19 @@ mod tests {
     }
 
     #[test]
+    fn state_is_idle_once_every_card_has_appeared() {
+        let start = Instant::now();
+        let mut appear = Appear::default();
+        appear.sync(&["a"], start, true);
+        assert!(appear.is_active(start));
+        assert!(appear.is_active(start + APPEAR - Duration::from_millis(1)));
+        assert!(!appear.is_active(start + APPEAR));
+        // Drawing the same cards again brings no new work.
+        appear.sync(&["a"], start + APPEAR, true);
+        assert!(!appear.is_active(start + APPEAR));
+    }
+
+    #[test]
     fn idle_state_is_not_active() {
         let appear = Appear::default();
         let now = Instant::now();
