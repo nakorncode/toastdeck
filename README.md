@@ -57,7 +57,7 @@ toastdeck plays one chime when a new card arrives, if `Play sound` is on. A card
 
 To pick a tone, open the tray menu, choose `Settings` and then `Sound tone`, and click the tone you want. The chosen tone plays once as a preview and is saved. To turn the chime off, choose `Play sound` in the same submenu.
 
-The tones are notification tones from the Android Open Source Project, licensed under the Apache License 2.0. See [assets/sounds/wav/NOTICE.md](assets/sounds/wav/NOTICE.md) for the notice and the licence text.
+The tones are notification tones from the Android Open Source Project, licensed under the Apache License 2.0. See [assets/sounds/wav/NOTICE.md](assets/sounds/wav/NOTICE.md) for the notice, and [the licence text](assets/sounds/aosp/LICENSE-APACHE-2.0.txt).
 
 ## Dependencies
 
@@ -65,4 +65,4 @@ toastdeck stays light. The runtime may depend on the `windows` crate only; every
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The notification sounds in `assets/sounds/aosp/` are Apache 2.0, see the notice next to them.
+MIT, see [LICENSE](LICENSE). The notification sounds in `assets/sounds/aosp/` and `assets/sounds/wav/`, which are also embedded in the executable, are Apache 2.0, see the notice next to them.
