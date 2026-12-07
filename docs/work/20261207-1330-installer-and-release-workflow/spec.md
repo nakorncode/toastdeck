@@ -1,6 +1,6 @@
 ---
 id: 20261207-1330-installer-and-release-workflow
-status: open
+status: active
 created: 2026-12-07T13:30:44+07:00
 kind: feature
 ---
@@ -23,7 +23,7 @@ The maintainer has no repeatable way to produce a release.
 | D3 | One click: no question pages; the progress window closes by itself and toastdeck starts, except in a silent install | The owner asked for one click | the roadmap row |
 | D4 | The installer ships `toastdeck.exe`, `LICENSE`, and the sound notices and Apache licence text in their repository folder layout | The licence of the sounds requires the notice in binary distributions, and the notice refers to its neighbours by relative path | `assets/sounds/wav/NOTICE.md` |
 | D5 | Install and uninstall first ask a running toastdeck to close by sending `WM_CLOSE` to its overlay window | A running program file cannot be replaced, and a clean close removes the tray icon | assistant |
-| D6 | Uninstall removes the program, the Start menu shortcut, the installed-apps entry and the `toastdeck` start-with-Windows value, and keeps `%APPDATA%\toastdeck` | A leftover start entry points at nothing; settings are the user's data | assistant |
+| D6 | Uninstall removes the program, the Start menu shortcut, the installed-apps entry and the `toastdeck` start-with-Windows value when it starts this installation, and keeps `%APPDATA%\toastdeck` | A leftover start entry points at nothing; settings are the user's data | assistant |
 | D7 | The installer does not turn start with Windows on | The app's own setting is off by default | assistant |
 | D8 | A pushed tag `vX.Y.Z` that matches the version in `Cargo.toml` builds the installer, writes its SHA-256 and creates a draft GitHub release; a person publishes it | A published release cannot be fully taken back, and checks before the first release are still open | proposed: the roadmap says the workflow publishes; a draft adds one click for safety |
 | D9 | A test variant of the installer, built with `TEST_INSTALL`, writes only into its target folder, and a script installs and removes it there | Proves the file list and the uninstaller without changing the machine | assistant |

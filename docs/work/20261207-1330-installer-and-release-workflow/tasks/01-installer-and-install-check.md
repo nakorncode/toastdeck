@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [installer, scripts/build-installer.ps1, scripts/e2e-installer.ps1]
 verify: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e-installer.ps1
@@ -16,9 +16,9 @@ test variant that every file arrives and leaves.
 
 ## Acceptance
 
-- [ ] The setup file builds with warnings treated as errors.
-- [ ] The test variant installs into a temporary folder and uninstalls completely.
-- [ ] The check confirms that the installed-apps entry and the Start menu shortcut did not change.
+- [x] The setup file builds with warnings treated as errors.
+- [x] The test variant installs into a temporary folder and uninstalls completely.
+- [x] The check confirms that the installed-apps entry and the Start menu shortcut did not change.
 
 ## Notes
 
@@ -26,3 +26,10 @@ Written by the lead: the script writes registry values and deletes files, and a 
 test variant would change this machine.
 
 ## Evidence
+
+```text
+$ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e-installer.ps1
+PASS installer: 6 files installed and removed; setup file 802 KB
+    Finished `release` profile [optimized] target(s) in 0.03s
+exit 0
+```
