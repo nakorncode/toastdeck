@@ -24,8 +24,11 @@ $shipped = @(
     'sounds\aosp\LICENSE-APACHE-2.0.txt'
 )
 
-# Compile-log lines of instructions that change something outside the target folder.
-$outside = '^\s*(WriteReg\w*|DeleteReg\w*|CreateShortCut|CreateShortcut|Exec\w*|SendMessage|FindWindow)\b'
+# Compile-log lines of instructions that change something outside the target folder: the first
+# group always does, the second does unless its path starts with $INSTDIR.
+$outside = '^\s*(WriteReg\w*|DeleteReg\w*|CreateShortCut|Exec\w*|SendMessage|FindWindow|' +
+    'WriteINIStr|DeleteINI\w*|CopyFiles|Rename|Plugin command)\b'
+$astray = '^\s*(Delete|RMDir|CreateDirectory|SetOutPath|WriteUninstaller):\s(?!"\$INSTDIR[\\"])'
 
 function Get-MachineState {
     $paths = @{
@@ -55,12 +58,14 @@ try {
     $real = $realLog[-1]
     if (-not (Test-Path $real)) { throw 'the setup file was not written' }
     # Positive control: the pattern must see these instructions in the real build.
-    if (-not ($realLog -match $outside)) { throw 'the compile-log check matches nothing' }
+    if (-not ($realLog -match $outside) -or -not ($realLog -match $astray)) {
+        throw 'the compile-log check matches nothing'
+    }
 
     $testDir = Join-Path $work 'test'
     $testLog = @(& $build -OutDir $testDir -SkipBuild -TestInstall -NsisVerbosity 4)
     $test = $testLog[-1]
-    $reaching = @($testLog -match $outside)
+    $reaching = @($testLog -match $outside) + @($testLog -match $astray)
     if ($reaching.Count -gt 0) {
         throw "the test variant reaches outside its folder: $($reaching -join '; ')"
     }
