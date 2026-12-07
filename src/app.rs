@@ -321,6 +321,14 @@ pub fn access_of(event: &Event) -> Option<CaptureAccess> {
     }
 }
 
+/// Whether a start rewrites the Run value with the path of the running executable.
+///
+/// A `--demo` run never does: it runs beside the real application, often from a build folder,
+/// and must not repoint the sign-in start at itself.
+pub fn refreshes_autostart(settings: &Settings, demo: bool) -> bool {
+    settings.start_with_windows && !demo
+}
+
 /// Runs the application until the overlay closes and returns the exit code.
 ///
 /// Returns 1 when the overlay window cannot be created, and 0 without starting anything when
@@ -341,7 +349,7 @@ pub fn run(corner: Option<Corner>, demo: bool) -> i32 {
     // The flag is for this run only and is not saved; the saved corner is the default.
     let start_corner = corner.unwrap_or(loaded.corner);
     autostart::apply_priority(loaded.high_priority);
-    if loaded.start_with_windows {
+    if refreshes_autostart(&loaded, demo) {
         // Refreshes the Run value, in case the program moved since it was written.
         if let Err(error) = autostart::set_enabled(true) {
             eprintln!("toastdeck: could not refresh start with Windows: {error}");
@@ -988,6 +996,17 @@ mod tests {
         );
         assert_eq!(corner_override, Some(Corner::TopLeft));
         assert_eq!(settings.corner, Corner::BottomRight);
+    }
+
+    #[test]
+    fn a_demo_run_does_not_refresh_the_run_value() {
+        let on = Settings {
+            start_with_windows: true,
+            ..Settings::default()
+        };
+        assert!(refreshes_autostart(&on, false));
+        assert!(!refreshes_autostart(&on, true));
+        assert!(!refreshes_autostart(&Settings::default(), false));
     }
 
     #[test]
