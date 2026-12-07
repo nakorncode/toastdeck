@@ -25,9 +25,9 @@ was found, and neither has been shown here to hide banners while the listener ke
 
 | Finding | State | Source |
 |---|---|---|
-| The documented listener members read, remove and report notifications; none hides or intercepts a banner | verified | https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/notification-listener |
+| The documented listener members read, remove and report notifications; none hides or intercepts a banner | verified | https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.management.usernotificationlistener and https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/notification-listener |
 | `ToastNotification.SuppressPopup` is set by the app on a toast that it sends itself | verified | https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotification.suppresspopup |
-| An unpackaged program can list notifications on Windows 11 build 26300 | verified | `scripts/e2e-capture.ps1`, which passes in this repository |
+| An unpackaged program can list notifications on Windows 11 build 26300 | verified | `docs/work/20261207-1139-toast-capture/evidence/e2e-capture.txt`, a recorded pass of `scripts/e2e-capture.ps1`; the build number is that of the machine, read with `ver` |
 | Reading the focus state is open to apps; starting or ending a focus session needs an unlock token from Microsoft | verified | https://learn.microsoft.com/en-us/uwp/api/windows.ui.shell.focussessionmanager |
 | The notification entries of the policy CSP that were read contain none that hides banners | verified | https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-notifications |
 | Windows Settings lets the user turn off notification banners for each app | verified | https://support.microsoft.com/windows/feeca47f-0baf-5680-16f0-8801db1a8466 |
@@ -43,6 +43,7 @@ was found, and neither has been shown here to hide banners while the listener ke
 ## Sources
 
 - https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/notification-listener
+- https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.management.usernotificationlistener
 - https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotification.suppresspopup
 - https://learn.microsoft.com/en-us/uwp/api/windows.ui.shell.focussessionmanager
 - https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-notifications
