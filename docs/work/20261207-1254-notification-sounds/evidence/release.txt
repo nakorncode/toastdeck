@@ -1,0 +1,4 @@
+$ cargo build --release --locked
+    Finished `release` profile [optimized] target(s) in 5.20s
+exit 0
+

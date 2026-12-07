@@ -1,0 +1,16 @@
+before: appdata folder: False; Run value: False; toastdeck processes: 0
+$ scripts/e2e-settings.ps1
+step 1: refuse when a tray window already exists
+step 2: build with cargo build --locked
+run 1: start toastdeck --demo with no --corner
+run 1: menu sound off (1006), 10 seconds (1100), top-left (1200), Capella tone (1306)
+run 1: the settings file holds the four choices
+run 1: the overlay sits at the top-left of the work area
+run 1: the demo cards expire after 10 s; waiting up to 20 s for the overlay to hide
+run 1: Quit (id 1003); the app must exit within 5 s
+run 2: start toastdeck --demo with no --corner; the saved corner must be used
+run 2: Quit (id 1003); the app must exit within 5 s
+PASS settings saved, applied and restored
+exit 0
+
+after: appdata folder: False; Run value: False; toastdeck processes: 0

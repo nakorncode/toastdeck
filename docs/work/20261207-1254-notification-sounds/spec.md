@@ -29,12 +29,12 @@ Withdrawn: playing OGG through Media Foundation (a codec may be missing); instal
 
 ## Acceptance
 
-- [ ] `cargo test --locked --lib` passes, with tests that every tone is a PCM WAV, the setting round trips, the menu lists the tones and the chime rule follows D4
-- [ ] `cargo test --locked --lib sound:: -- --include-ignored` plays a tone through the real audio API on this machine without error
-- [ ] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
-- [ ] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
-- [ ] `scripts/e2e-settings.ps1` still passes, and shows a chosen tone saved in the settings file
-- [ ] `README.md` credits the sounds and their licence
+- [x] `cargo test --locked --lib` passes, with tests that every tone is a PCM WAV, the setting round trips, the menu lists the tones and the chime rule follows D4
+- [x] `cargo test --locked --lib sound:: -- --include-ignored` plays a tone through the real audio API on this machine without error
+- [x] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
+- [x] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
+- [x] `scripts/e2e-settings.ps1` still passes, and shows a chosen tone saved in the settings file
+- [x] `README.md` credits the sounds and their licence
 
 ## Out of scope
 

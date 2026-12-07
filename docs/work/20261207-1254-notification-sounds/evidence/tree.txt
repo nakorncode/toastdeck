@@ -1,0 +1,6 @@
+$ cargo tree --locked --depth 1
+toastdeck v0.1.0 (<worktree>)
+`-- windows v0.61.3
+[build-dependencies]
+`-- winresource v0.1.34
+exit 0

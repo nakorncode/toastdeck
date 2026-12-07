@@ -1,0 +1,10 @@
+$ cargo test --locked --lib sound:: -- --include-ignored
+running 5 tests
+test sound::tests::default_tone_is_argon ... ok
+test sound::tests::labels_are_capitalised_names ... ok
+test sound::tests::names_round_trip_through_parse ... ok
+test sound::tests::every_tone_is_a_pcm_wav ... ok
+test sound::tests::playing_a_tone_reports_success ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 174 filtered out; finished in 0.00s
+exit 0
+
