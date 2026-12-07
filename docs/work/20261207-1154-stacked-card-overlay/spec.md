@@ -37,7 +37,7 @@ Withdrawn: one window per card (flicker, many handles); layout through XAML or a
 - [ ] `cargo test --locked --lib` passes, with unit tests for the corner parser, stacking, overflow, window origin, hit testing and the click-to-action mapping
 - [ ] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
 - [ ] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
-- [ ] `scripts/e2e-overlay.ps1` starts `toastdeck --demo --corner <corner>`, waits, saves a screenshot of the screen, checks that the corner region holds card pixels and that the opposite corner does not, stops the process, and prints `PASS` (exit 0) or `FAIL <reason>` (exit 1); the screenshot path is printed
+- [ ] `scripts/e2e-overlay.ps1` starts `toastdeck --demo --corner <corner>`, finds the overlay window, checks that it is visible and sits in the chosen corner of the work area, saves a screenshot of the screen, stops the process, and prints `PASS` (exit 0) or `FAIL <reason>` (exit 1); the screenshot path is printed
 - [ ] The lead looks at the screenshot of each corner at least once and records what it shows in the task notes
 - [ ] No console window opens when the app is started from Explorer, and the process exits cleanly when the window is closed by the script
 
@@ -56,7 +56,7 @@ The tasks run one after another: 01 layout, 02 window, 03 app wiring, 04 command
 
 ## Risks and unverified facts
 
-- A layered window may be missed by `Graphics.CopyFromScreen` without the capture-blt flag; the e2e script uses it and the report says what was seen.
+- A layered window may be missed by a plain screen copy; the e2e script uses GDI `BitBlt` with `CAPTUREBLT`, and the position check reads the window rectangle, because a pixel diff is useless on a changing screen.
 - The Direct2D device-context target with premultiplied alpha is known to work from the earlier project; the first run on this machine settles it.
 - Opening the sending app from an application id uses the shell `shell:AppsFolder` path; it may do nothing for classic desktop apps. Failure is silent and the card is still dismissed.
 

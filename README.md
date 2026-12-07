@@ -28,6 +28,14 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
+## Command line
+
+- `--corner <name>` sets the corner the cards stack in: `top-left`, `top-right`, `bottom-left` or `bottom-right`. The default is `bottom-right`.
+- `--demo` shows three sample cards.
+- `--dump-toasts [--out <file>]` prints captured toasts to the console, or appends them to a file. It is a developer mode and does not take `--corner` or `--demo`.
+
+The app has no tray icon yet, so stop it from Task Manager until the tray work lands.
+
 ## Dependencies
 
 toastdeck stays light. The runtime may depend on the `windows` crate only; everything else is the standard library or a small module in this repository. See [the decision record](docs/decisions/20261207-1129-runtime-dependency-policy.md) before adding a dependency.

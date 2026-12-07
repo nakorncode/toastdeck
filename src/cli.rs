@@ -11,6 +11,7 @@ use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
 use crate::bus::Mailbox;
 use crate::capture::listener::{read_or_request_access, Capture};
 use crate::model::Event;
+use crate::overlay::layout::Corner;
 
 /// How often the dump loop drains the mailbox.
 const DRAIN_INTERVAL: Duration = Duration::from_millis(100);
@@ -19,7 +20,12 @@ const DRAIN_INTERVAL: Duration = Duration::from_millis(100);
 #[derive(Debug, PartialEq)]
 pub enum Command {
     /// Start the app.
-    Run,
+    Run {
+        /// Corner the overlay sits in.
+        corner: Corner,
+        /// Whether to show the sample cards.
+        demo: bool,
+    },
     /// Print captured toasts and access changes, to the console or to a file.
     DumpToasts {
         /// File to append to; the console when `None`.
@@ -33,6 +39,8 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Command, String>
     let mut dump = false;
     let mut out_given = false;
     let mut out: Option<PathBuf> = None;
+    let mut corner: Option<Corner> = None;
+    let mut demo = false;
 
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -44,6 +52,27 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Command, String>
                 out = Some(PathBuf::from(path));
                 out_given = true;
             }
+            "--corner" => {
+                if corner.is_some() {
+                    return Err("--corner may be given only once".to_string());
+                }
+                let Some(name) = args.next() else {
+                    return Err(
+                        "--corner needs a corner name: top-left, top-right, bottom-left or bottom-right"
+                            .to_string(),
+                    );
+                };
+                let Some(parsed) = Corner::parse(&name) else {
+                    return Err(format!("unknown corner: {name}"));
+                };
+                corner = Some(parsed);
+            }
+            "--demo" => {
+                if demo {
+                    return Err("--demo may be given only once".to_string());
+                }
+                demo = true;
+            }
             other => return Err(format!("unknown argument: {other}")),
         }
     }
@@ -52,9 +81,15 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Command, String>
         return Err("--out needs --dump-toasts".to_string());
     }
     if dump {
+        if corner.is_some() || demo {
+            return Err("--corner and --demo cannot be used with --dump-toasts".to_string());
+        }
         Ok(Command::DumpToasts { out })
     } else {
-        Ok(Command::Run)
+        Ok(Command::Run {
+            corner: corner.unwrap_or_default(),
+            demo,
+        })
     }
 }
 
@@ -141,7 +176,78 @@ mod tests {
 
     #[test]
     fn no_arguments_runs() {
-        assert_eq!(parse(args(&[])), Ok(Command::Run));
+        assert_eq!(
+            parse(args(&[])),
+            Ok(Command::Run {
+                corner: Corner::default(),
+                demo: false,
+            })
+        );
+    }
+
+    #[test]
+    fn corner_flag_sets_the_corner() {
+        assert_eq!(
+            parse(args(&["--corner", "top-left"])),
+            Ok(Command::Run {
+                corner: Corner::TopLeft,
+                demo: false,
+            })
+        );
+    }
+
+    #[test]
+    fn corner_flag_without_value_is_an_error() {
+        let error = parse(args(&["--corner"])).unwrap_err();
+        assert!(error.contains("--corner"), "{error}");
+    }
+
+    #[test]
+    fn corner_flag_with_unknown_name_is_an_error() {
+        let error = parse(args(&["--corner", "center"])).unwrap_err();
+        assert!(error.contains("center"), "{error}");
+    }
+
+    #[test]
+    fn demo_flag_sets_demo() {
+        assert_eq!(
+            parse(args(&["--demo"])),
+            Ok(Command::Run {
+                corner: Corner::default(),
+                demo: true,
+            })
+        );
+        assert!(parse(args(&["--demo", "--demo"])).is_err());
+    }
+
+    #[test]
+    fn corner_and_demo_in_any_order() {
+        let expected = Ok(Command::Run {
+            corner: Corner::BottomLeft,
+            demo: true,
+        });
+        assert_eq!(
+            parse(args(&["--corner", "bottom-left", "--demo"])),
+            expected
+        );
+        assert_eq!(
+            parse(args(&["--demo", "--corner", "bottom-left"])),
+            expected
+        );
+    }
+
+    #[test]
+    fn repeated_corner_is_an_error() {
+        let error = parse(args(&["--corner", "top-left", "--corner", "top-right"])).unwrap_err();
+        assert!(error.contains("--corner"), "{error}");
+    }
+
+    #[test]
+    fn corner_with_dump_toasts_is_an_error() {
+        let error = parse(args(&["--dump-toasts", "--corner", "top-left"])).unwrap_err();
+        assert!(error.contains("--dump-toasts"), "{error}");
+        let error = parse(args(&["--dump-toasts", "--demo"])).unwrap_err();
+        assert!(error.contains("--dump-toasts"), "{error}");
     }
 
     #[test]
