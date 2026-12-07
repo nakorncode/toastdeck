@@ -1,6 +1,7 @@
 //! toastdeck keeps Windows toast notifications on screen until you dismiss them.
 
 pub mod app;
+pub mod autostart;
 pub mod bus;
 pub mod capture;
 pub mod cli;
