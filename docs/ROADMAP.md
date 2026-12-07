@@ -1,0 +1,48 @@
+# Roadmap
+
+Optional notes on what may come next. Status is written by `node .loom/validate.mjs roadmap`.
+
+Highest id used: R12
+
+## Foundation
+
+| ID | Item | Work | Status |
+|---|---|---|---|
+| R1 | A Rust project that builds with very few dependencies, with CI (format, lint, tests), a license and a README | none | not started |
+| R2 | The app has its own logo and icon set, built from the chosen pinned-deck mark (tray and executable sizes) | none | not started |
+
+## Core
+
+| ID | Item | Work | Status |
+|---|---|---|---|
+| R3 | Windows toast notifications are captured and queued, so none is lost | none | not started |
+| R4 | Captured toasts stay on screen as stacked cards until dismissed, in a screen corner the user picks | none | not started |
+| R5 | A tray icon with a menu to open settings, clear all cards and quit | none | not started |
+| R6 | Settings for start with Windows (with an optional high priority), how long a card stays (default: until dismissed) and sound on or off | none | not started |
+| R7 | A chosen set of free notification sounds ships with the app and plays when a card appears | none | not started |
+
+## Polish
+
+| ID | Item | Work | Status |
+|---|---|---|---|
+| R8 | Cards look refined: spacing, light and dark themes, subtle animation | none | not started |
+| R9 | Find out whether the native Windows toast banner can be hidden safely, and decide whether to offer it as a setting | none | not started |
+| R10 | A one-click installer and a release workflow that publishes it | none | not started |
+| R11 | The app keeps a small log that cannot grow without limit | none | not started |
+| R12 | Documentation for users and for contributors | none | not started |
+
+## Notes
+
+### R1
+
+Rust first, as light as possible. Every dependency needs a reason; prefer the standard library and Windows bindings over frameworks.
+
+### R2
+
+The owner chose the solid pinned-deck mark. Sources are in `logos/toastdeck/` (`variant-03-pinned-solid.svg`, a flat one-colour file and a dark-surface file), with transparent PNGs at 512, 256, 64 and 32 px in `exports/`. What remains: the `.ico` for the executable and tray, and a reverse image search and a trademark search before the first release.
+
+### R7
+
+The owner will choose the sounds later. Only sounds whose license allows redistribution in this repository may ship, and each needs its credit or license file next to it.
+
+The owner picked the Android Open Source Project notification tones. The 53 original `.ogg` files are in `assets/sounds/aosp/` with `NOTICE.md` and the Apache 2.0 text; they must ship with any copy. What remains: choose which tones the app offers and its default, and convert them to a format the app can play without extra dependencies. Phone-maker sets (Pixel, Samsung, Xiaomi, OnePlus) are proprietary and out. The Material Design sound library licence is unverified.
