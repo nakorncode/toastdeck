@@ -1,6 +1,6 @@
 ---
 id: 20261207-1340-bounded-log-file
-status: active
+status: done
 created: 2026-12-07T13:40:33+07:00
 kind: feature
 ---

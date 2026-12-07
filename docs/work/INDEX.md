@@ -4,6 +4,7 @@
 
 ## Finished
 
+- [A small log file that cannot grow without limit](20261207-1340-bounded-log-file/report.md)
 - [Install toastdeck with one click, and release it from a version tag](20261207-1330-installer-and-release-workflow/report.md)
 - [Know whether toastdeck can hide the Windows toast banner, and say so](20261207-1326-native-banner-investigation/report.md)
 - [Refined cards: light and dark themes, a readable header, spacing and a subtle appear animation](20261207-1303-card-polish-themes-and-animation/report.md)
