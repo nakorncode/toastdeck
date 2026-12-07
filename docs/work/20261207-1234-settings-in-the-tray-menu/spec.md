@@ -32,11 +32,11 @@ Withdrawn: a settings window (more code, a manifest change); a JSON file (needs 
 
 ## Acceptance
 
-- [ ] `cargo test --locked --lib` passes, with unit tests for the file format, the expiry rule, the menu model, the run value quoting and the command mapping
-- [ ] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
-- [ ] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
-- [ ] `scripts/e2e-settings.ps1` (always with `TOASTDECK_SETTINGS_DIR` set to a temporary folder) shows that a menu command is saved to the file, that the saved corner is used at the next start, and that a card disappears after the chosen duration; it prints `PASS` (exit 0) or `FAIL <reason>` (exit 1)
-- [ ] The real `Run` key and the owner's real settings file are not touched by any test or script (checked by reading the code and the script)
+- [x] `cargo test --locked --lib` passes, with unit tests for the file format, the expiry rule, the menu model, the run value quoting and the command mapping
+- [x] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
+- [x] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
+- [x] `scripts/e2e-settings.ps1` (always with `TOASTDECK_SETTINGS_DIR` set to a temporary folder) shows that a menu command is saved to the file, that the saved corner is used at the next start, and that a card disappears after the chosen duration; it prints `PASS` (exit 0) or `FAIL <reason>` (exit 1)
+- [x] The real `Run` key and the owner's real settings file are not touched by any test or script (checked by reading the code and the script)
 
 ## Out of scope
 

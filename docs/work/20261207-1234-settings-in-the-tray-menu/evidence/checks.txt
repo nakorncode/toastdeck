@@ -1,0 +1,83 @@
+$ cargo test --locked --lib   (part of cargo test --locked; library totals first)
+test result: ok. 152 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Named unit tests (from the same run):
+test app::tests::a_demo_run_does_not_refresh_the_run_value ... ok
+test app::tests::choosing_the_saved_corner_ends_the_flag_override ... ok
+test app::tests::expire_cards_removes_old_cards ... ok
+test app::tests::expire_cards_reports_no_change_when_nothing_expired ... ok
+test app::tests::expire_cards_with_no_limit_keeps_everything ... ok
+test app::tests::other_choices_keep_the_flag_override_unsaved ... ok
+test app::tests::set_corner_changes_and_reports ... ok
+test app::tests::set_duration_changes_and_reports ... ok
+test app::tests::set_duration_to_the_same_value_is_none ... ok
+test app::tests::toggle_high_priority_flips_and_reports ... ok
+test app::tests::toggle_sound_flips_and_reports ... ok
+test app::tests::toggle_start_with_windows_flips_and_reports ... ok
+test autostart::tests::delete_of_a_missing_value_succeeds ... ok
+test autostart::tests::delete_removes_the_value ... ok
+test autostart::tests::priority_goes_up_then_back_to_normal ... ok
+test autostart::tests::read_of_a_missing_value_is_none ... ok
+test autostart::tests::run_value_keeps_spaces ... ok
+test autostart::tests::run_value_quotes_the_path ... ok
+test autostart::tests::write_then_read_round_trips ... ok
+test deck::tests::expire_keeps_cards_at_or_below_the_limit ... ok
+test deck::tests::expire_keeps_the_order ... ok
+test deck::tests::expire_never_removes_sticky_cards ... ok
+test deck::tests::expire_on_an_empty_deck_is_zero ... ok
+test deck::tests::expire_removes_cards_older_than_the_limit ... ok
+test deck::tests::expire_treats_a_future_card_as_new ... ok
+test settings::tests::defaults_match_the_spec ... ok
+test settings::tests::dir_from_prefers_the_variable ... ok
+test settings::tests::dir_from_uses_appdata_folder ... ok
+test settings::tests::dir_from_with_nothing_is_none ... ok
+test settings::tests::duration_limits ... ok
+test settings::tests::duration_names_round_trip ... ok
+test settings::tests::load_from_missing_file_gives_defaults ... ok
+test settings::tests::load_from_reads_only_the_start_of_a_huge_file ... ok
+test settings::tests::parse_ignores_unknown_keys_and_bad_values ... ok
+test settings::tests::parse_later_duplicate_wins ... ok
+test settings::tests::parse_skips_a_byte_order_mark ... ok
+test settings::tests::parse_trims_and_skips_comments_and_blank_lines ... ok
+test settings::tests::render_then_parse_round_trips ... ok
+test settings::tests::save_replaces_an_existing_file ... ok
+test settings::tests::save_then_load_round_trips_in_a_folder ... ok
+test tray::menu::tests::clear_all_is_enabled_only_with_cards ... ok
+test tray::menu::tests::corner_radio_marks_only_the_current_corner ... ok
+test tray::menu::tests::duration_and_corner_ids_follow_list_order ... ok
+test tray::menu::tests::duration_radio_marks_only_the_current_choice ... ok
+test tray::menu::tests::ids_are_unique ... ok
+test tray::menu::tests::ids_round_trip_through_commands ... ok
+test tray::menu::tests::quit_is_always_enabled ... ok
+test tray::menu::tests::retry_is_enabled_unless_access_is_allowed ... ok
+test tray::menu::tests::separator_comes_before_quit ... ok
+test tray::menu::tests::setting_ids_round_trip_through_commands ... ok
+test tray::menu::tests::settings_submenu_follows_the_settings ... ok
+test tray::menu::tests::tooltip_fits_the_limit ... ok
+test tray::menu::tests::tooltip_for_zero_one_and_many ... ok
+test tray::menu::tests::unknown_id_is_not_a_command ... ok
+
+$ cargo fmt --all --check; cargo clippy --locked --all-targets -- -D warnings
+fmt exit=0
+clippy exit=0
+
+$ cargo tree --locked --depth 1
+toastdeck v0.1.0
+└── windows v0.61.3
+[build-dependencies]
+└── winresource v0.1.34
+
+$ cargo test --locked --lib -- --ignored overlay::window tray::window
+test tray::window::tests::wm_command_reaches_the_callback ... ok
+test tray::window::tests::wm_command_reaches_the_callback_for_a_setting ... ok
+test tray::window::tests::set_state_updates_the_tooltip_without_error ... ok
+test tray::window::tests::tray_adds_and_removes_its_icon ... ok
+test overlay::window::tests::wake_handle_reaches_the_handler ... ok
+test overlay::window::tests::set_corner_moves_the_window_on_the_next_render ... ok
+test overlay::window::tests::overlay_shows_and_hides ... ok
+test overlay::window::tests::hit_test_finds_the_close_button ... ok
+test overlay::window::tests::timer_delivers_ticks ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 154 filtered out; finished in 3.79s

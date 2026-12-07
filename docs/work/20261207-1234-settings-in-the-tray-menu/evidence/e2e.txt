@@ -1,0 +1,40 @@
+=== e2e-settings.ps1
+step 1: refuse when a tray window already exists
+step 2: build with cargo build --locked
+run 1: start toastdeck --demo with no --corner
+run 1: menu sound off (1006), 10 seconds (1100), top-left (1200)
+run 1: the settings file holds the three choices
+run 1: the overlay sits at the top-left of the work area
+run 1: the demo cards expire after 10 s; waiting up to 20 s for the overlay to hide
+run 1: Quit (id 1003); the app must exit within 5 s
+run 2: start toastdeck --demo with no --corner; the saved corner must be used
+run 2: Quit (id 1003); the app must exit within 5 s
+PASS settings saved, applied and restored
+exit=0 settings-dir-variable-after=[]
+=== e2e-tray.ps1
+step 1: refuse when a tray window already exists
+step 2: build with cargo build --locked
+step 3: start toastdeck.exe with no arguments
+step 4: wait up to 5 s for the tray window
+step 5: read the icon rectangle
+icon rectangle 2278,1380-2318,1440
+step 6: start a second copy; it must exit with code 0 while the first runs
+step 7: Clear all; the app must keep running
+step 8: Quit; the app must exit within 5 s
+step 9: the tray window and the icon must be gone
+PASS tray icon at 2278,1380-2318,1440
+exit=0 settings-dir-variable-after=[]
+=== e2e-overlay.ps1
+PASS top-left %TEMP%\toastdeck-overlay-top-left.png (window 20,20-495,435)
+PASS top-right %TEMP%\toastdeck-overlay-top-right.png (window 2065,20-2540,435)
+PASS bottom-left %TEMP%\toastdeck-overlay-bottom-left.png (window 20,945-495,1360)
+PASS bottom-right %TEMP%\toastdeck-overlay-bottom-right.png (window 2065,945-2540,1360)
+exit=0 settings-dir-variable-after=[]
+
+Machine state before and after the runs (identical):
+appdata-toastdeck-exists=False
+run-key-has-toastdeck=False
+test-registry-key-exists=False
+settings-dir-variable=[]
+toastdeck-processes=0
+e2e-temp-folders=0
