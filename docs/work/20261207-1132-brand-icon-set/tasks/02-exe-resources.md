@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [build.rs, Cargo.toml, Cargo.lock, assets/app.manifest, scripts/check-exe-resources.ps1]
 verify: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-exe-resources.ps1
@@ -15,9 +15,9 @@ test_first: true
 
 ## Acceptance
 
-- [ ] `scripts/check-exe-resources.ps1` exits 0
-- [ ] `cargo test --locked`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
-- [ ] `Cargo.toml` lists only `winresource` as a build dependency and no runtime dependency
+- [x] `scripts/check-exe-resources.ps1` exits 0
+- [x] `cargo test --locked`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
+- [x] `Cargo.toml` lists only `winresource` as a build dependency and no runtime dependency
 
 ## Notes
 
@@ -50,4 +50,31 @@ If `cargo test` or clippy fails because the resource is linked into the library 
 `scripts/check-exe-resources.ps1` (PowerShell 5 compatible, `$ErrorActionPreference = 'Stop'`, run from the repository root): (1) run `cargo build --locked` and fail if it fails; (2) find the exe at `$env:CARGO_TARGET_DIR\debug\toastdeck.exe`, or `target\debug\toastdeck.exe` when that variable is empty; (3) read `[System.Diagnostics.FileVersionInfo]::GetVersionInfo`: `ProductName` must equal `toastdeck`, `FileDescription` must start with `toastdeck`, `FileVersion` must start with `0.1.0`; (4) load `System.Drawing`, call `[System.Drawing.Icon]::ExtractAssociatedIcon($exe)`, convert to a bitmap, read the pixel at x = width/2, y = 0.69 * height, and require each channel to be within 48 of `0x63, 0x66, 0xF1` (`#6366F1`); (5) read the exe bytes, decode as Latin1 and require the text `PerMonitorV2`. Print one line per check as `ok <name>` or `FAIL <name>: <detail>`, and exit 1 on any failure, 0 otherwise. Write the script first and run it red before the build script exists, then finish.
 
 ## Evidence
+
+```text
+$ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-exe-resources.ps1
+ok build
+ok exe
+FAIL product-name: expected 'toastdeck', got ''
+FAIL file-description: expected prefix 'toastdeck', got ''
+FAIL file-version: expected prefix '0.1.0', got ''
+FAIL icon-pixel: pixel #076EC0 at 16,22 is not within 48 of #6366F1
+FAIL manifest-per-monitor-v2: PerMonitorV2 not found in the executable
+   Compiling toastdeck v0.1.0 (G:\NakornCode\git\toastdeck\.loom\worktrees\20261207-1132-brand-icon-set)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.36s
+exit 1
+```
+
+```text
+$ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-exe-resources.ps1
+ok build
+ok exe
+ok product-name
+ok file-description
+ok file-version
+ok icon-pixel (#6366F1 at 16,22)
+ok manifest-per-monitor-v2
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+exit 0
+```
 
