@@ -10,6 +10,8 @@
 param(
     [ValidateSet('top-left', 'top-right', 'bottom-left', 'bottom-right')]
     [string]$Corner = 'bottom-right',
+    [ValidateSet('system', 'light', 'dark')]
+    [string]$Theme = 'system',
     [switch]$All
 )
 
@@ -104,11 +106,13 @@ function Test-Corner([string]$Name, [string]$Exe) {
         if (-not $found) {
             return "FAIL $Name no visible window of class $WindowClass within 5 s"
         }
-        Start-Sleep -Milliseconds 500
+        # Gives the appear animation a second to finish before the capture.
+        Start-Sleep -Milliseconds 1000
 
         $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
         $shot = [ToastdeckNative]::Capture($bounds.X, $bounds.Y, $bounds.Width, $bounds.Height)
-        $pngPath = Join-Path $env:TEMP "toastdeck-overlay-$Name.png"
+        $themeSuffix = if ($Theme -eq 'system') { '' } else { "-$Theme" }
+        $pngPath = Join-Path $env:TEMP "toastdeck-overlay-$Name$themeSuffix.png"
         $shot.Save($pngPath, [System.Drawing.Imaging.ImageFormat]::Png)
 
         $work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
@@ -196,6 +200,9 @@ $failed = $false
 $previousSettingsDir = $env:TOASTDECK_SETTINGS_DIR
 $env:TOASTDECK_SETTINGS_DIR = $SettingsDir
 try {
+    # Only the theme is written; every other setting keeps its default.
+    New-Item -ItemType Directory -Force -Path $SettingsDir | Out-Null
+    Set-Content -LiteralPath (Join-Path $SettingsDir 'settings.txt') -Value "theme=$Theme" -Encoding ASCII
     foreach ($name in $names) {
         $line = Test-Corner $name $exe
         Write-Output $line

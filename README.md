@@ -48,6 +48,7 @@ The tray menu has a `Settings` submenu. Each choice takes effect at once and is 
 - `Play sound` plays a chime when a new card arrives. Default: on.
 - `Sound tone` chooses the chime. Choosing a tone plays it once as a preview. Default: Argon.
 - `Screen corner` sets the corner the cards stack in. Default: bottom right.
+- `Theme` sets the colours of the cards to `System`, `Light` or `Dark`: `System` follows the Windows app theme and changes with it, and the other two stay as chosen. Default: System.
 
 The settings are kept in `%APPDATA%\toastdeck\settings.txt`, one `key=value` pair per line, and are read at each start. Set the environment variable `TOASTDECK_SETTINGS_DIR` to another folder to keep the settings there instead; the end-to-end scripts use this so they never change your settings. The `--corner` option sets the corner for that run only and is not saved.
 

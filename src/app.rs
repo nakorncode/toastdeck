@@ -20,7 +20,7 @@ use crate::overlay::layout::{Corner, Hit};
 use crate::overlay::window::{self, Overlay, UiMessage};
 use crate::settings::{self, CardDuration, Settings};
 use crate::sound::{self, Tone};
-use crate::theme::ThemeChoice;
+use crate::theme::{self, ThemeChoice};
 use crate::tray::menu::{MenuState, TrayCommand};
 use crate::tray::window::Tray;
 
@@ -403,6 +403,7 @@ pub fn run(corner: Option<Corner>, demo: bool) -> i32 {
         }
     };
     overlay.set_timer(loaded.card_duration.limit().is_some());
+    overlay.set_palette(theme::resolve(loaded.theme, theme::system_is_light()));
 
     let mailbox: Arc<Mailbox<Event>> = Arc::new(Mailbox::new());
     let wake = overlay.wake_handle();
@@ -511,8 +512,10 @@ fn apply_settings_command(app: &mut App, command: TrayCommand) {
         Change::HighPriority(on) => autostart::apply_priority(on),
         Change::Sound(_) => {}
         Change::Tone(tone) => sound::play(tone),
-        // The overlay takes its palette from the saved theme; task 04 wires the redraw.
-        Change::Theme(_) => {}
+        Change::Theme(_) => {
+            apply_theme(app);
+            redraw = true;
+        }
         Change::Duration(duration) => {
             app.overlay.set_timer(duration.limit().is_some());
             redraw = expire_cards(&mut app.deck, &app.settings, SystemTime::now());
@@ -529,6 +532,13 @@ fn apply_settings_command(app: &mut App, command: TrayCommand) {
     if redraw {
         redraw_after_change(app);
     }
+}
+
+/// Gives the overlay the palette of the saved theme. A System choice follows the Windows app theme,
+/// which is read again on every call. The caller redraws.
+fn apply_theme(app: &mut App) {
+    let palette = theme::resolve(app.settings.theme, theme::system_is_light());
+    app.overlay.set_palette(palette);
 }
 
 /// Redraws after the deck changed, then looks again at what is under the pointer.
@@ -599,6 +609,8 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
             }
         }
         UiMessage::DisplayChanged => {
+            // A Windows theme change arrives as a settings change, so the System choice is looked up again.
+            apply_theme(app);
             redraw_after_change(app);
         }
         UiMessage::Frame => {
