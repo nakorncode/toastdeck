@@ -1,6 +1,6 @@
 ---
 id: 20261207-1154-stacked-card-overlay
-status: active
+status: done
 created: 2026-12-07T11:54:47+07:00
 kind: feature
 ---

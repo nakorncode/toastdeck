@@ -4,6 +4,7 @@
 
 ## Finished
 
+- [Captured toasts stay on screen as stacked cards in a corner the user picks](20261207-1154-stacked-card-overlay/report.md)
 - [Windows toast notifications are captured and queued](20261207-1139-toast-capture/report.md)
 - [toastdeck.exe carries the toastdeck icon and Windows resources](20261207-1132-brand-icon-set/report.md)
 - [toastdeck builds as a light Rust project with CI, a license and a README](20261207-1129-rust-project-skeleton/report.md)
@@ -14,6 +15,7 @@ None.
 
 ## Proposed decisions
 
+- [Captured toasts stay on screen as stacked cards in a corner the user picks](20261207-1154-stacked-card-overlay/spec.md): D7 Clicking the close button dismisses the card; clicking elsewhere on a card dismisses it and then tries to open the sending app from its application id
 - [toastdeck.exe carries the toastdeck icon and Windows resources](20261207-1132-brand-icon-set/spec.md): D2 The executable and tray icon use the dark-surface version of the logo (`variant-03-pinned-solid-dark.svg`)
 
 ## Set aside
