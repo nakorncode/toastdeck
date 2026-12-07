@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -16,6 +16,9 @@ pub const FOLDER_NAME: &str = "toastdeck";
 
 /// The environment variable that, when set and non-empty, replaces the settings folder.
 pub const DIR_VARIABLE: &str = "TOASTDECK_SETTINGS_DIR";
+
+/// The most of the settings file that is read; a real file is far smaller.
+const MAX_FILE_BYTES: u64 = 64 * 1024;
 
 /// How long a card stays on the overlay before it goes away by itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -123,6 +126,8 @@ fn parse_bool(text: &str) -> Option<bool> {
 /// Reads the settings text; unknown keys and bad values are ignored and keep their defaults.
 pub fn parse(text: &str) -> Settings {
     let mut settings = Settings::default();
+    // Some editors save UTF-8 with a byte order mark, which is not part of the first key.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     for line in text.lines() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -202,10 +207,19 @@ pub fn dir_from(variable: Option<OsString>, appdata: Option<OsString>) -> Option
 
 /// Loads the settings from `dir`; a missing or unreadable file gives the defaults.
 pub fn load_from(dir: &Path) -> Settings {
-    match fs::read(dir.join(SETTINGS_FILE)) {
+    match read_start(&dir.join(SETTINGS_FILE)) {
         Ok(bytes) => parse(&String::from_utf8_lossy(&bytes)),
         Err(_) => Settings::default(),
     }
+}
+
+/// Reads at most [`MAX_FILE_BYTES`] of `path`, so a huge file cannot stop the app from starting.
+fn read_start(path: &Path) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take(MAX_FILE_BYTES)
+        .read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 /// Saves the settings into `dir`, creating the folder when needed.
@@ -418,6 +432,25 @@ mod tests {
     fn load_from_missing_file_gives_defaults() {
         let scratch = Scratch::new("load_from_missing_file_gives_defaults");
         assert_eq!(load_from(&scratch.0), Settings::default());
+    }
+
+    #[test]
+    fn parse_skips_a_byte_order_mark() {
+        assert!(!parse("\u{feff}sound=false\n").sound);
+    }
+
+    #[test]
+    fn load_from_reads_only_the_start_of_a_huge_file() {
+        let scratch = Scratch::new("load_from_reads_only_the_start_of_a_huge_file");
+        fs::create_dir_all(&scratch.0).expect("create scratch folder");
+        let filler = "#".repeat(MAX_FILE_BYTES as usize);
+        let text = format!("sound=false\n{filler}\ncorner=top-left\n");
+        fs::write(scratch.0.join(SETTINGS_FILE), text).expect("write huge settings");
+        let expected = Settings {
+            sound: false,
+            ..Settings::default()
+        };
+        assert_eq!(load_from(&scratch.0), expected);
     }
 
     #[test]
