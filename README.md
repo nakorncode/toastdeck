@@ -73,6 +73,10 @@ The tray menu has a `Settings` submenu. Each choice takes effect at once and is 
 
 The settings are kept in `%APPDATA%\toastdeck\settings.txt`, one `key=value` pair per line, and are read at each start. Set the environment variable `TOASTDECK_SETTINGS_DIR` to another folder to keep the settings there instead; the end-to-end scripts use this so they never change your settings. The `--corner` option sets the corner for that run only and is not saved.
 
+## Log
+
+toastdeck writes its own log to `toastdeck.log` in the settings folder (`%APPDATA%\toastdeck`, or the folder set by `TOASTDECK_SETTINGS_DIR`). It records starts, stops, notification access changes and errors, and never notification content: no app names, titles or bodies. The file stays under 64 KiB; when it is full, it is moved to `toastdeck.log.1`, which replaces the older copy, so at most about 128 KiB of log is kept.
+
 ## Sounds
 
 toastdeck plays one chime when a new card arrives, if `Play sound` is on. A card that is already on the deck does not chime again. There are eight tones: Acrux, Adara, Altair, Alya, Antares, Argon, Capella and Vega. The default is Argon.

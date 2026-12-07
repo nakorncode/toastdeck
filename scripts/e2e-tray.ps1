@@ -138,6 +138,19 @@ function Invoke-TrayCheck([string]$Exe) {
             return 'FAIL the icon still has a rectangle after Quit'
         }
 
+        Write-Host 'step 10: the log in the temporary folder must hold a start line and a stop line'
+        $logPath = Join-Path $env:TOASTDECK_SETTINGS_DIR 'toastdeck.log'
+        if (-not (Test-Path -LiteralPath $logPath)) {
+            return "FAIL the log $logPath is missing"
+        }
+        $logLines = @(Get-Content -LiteralPath $logPath)
+        if (@($logLines | Where-Object { $_ -match ' started, version ' }).Count -eq 0) {
+            return 'FAIL the log has no start line'
+        }
+        if (@($logLines | Where-Object { $_ -match ' stopped$' }).Count -eq 0) {
+            return 'FAIL the log has no stop line'
+        }
+
         return "PASS tray icon at $rectText"
     }
     finally {

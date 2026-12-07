@@ -15,6 +15,7 @@ use crate::bus::Mailbox;
 use crate::capture::listener::{read_or_request_access, Capture};
 use crate::deck::Deck;
 use crate::instance;
+use crate::logfile;
 use crate::model::{CaptureAccess, Event, Toast};
 use crate::overlay::layout::{Corner, Hit};
 use crate::overlay::window::{self, Overlay, UiMessage};
@@ -48,6 +49,8 @@ struct App {
     settings: Settings,
     /// The `--corner` value in use instead of the saved corner; `None` once the menu chose one.
     corner_override: Option<Corner>,
+    /// The last capture access error that was logged; `None` after a successful answer.
+    last_access_error: Option<String>,
 }
 
 /// What a settings command changed. The caller carries out the side effect of the change.
@@ -223,6 +226,44 @@ pub fn is_safe_app_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || APP_ID_SYMBOLS.contains(&c))
 }
 
+/// Reports a message on standard error and in the log file.
+fn report(message: &str) {
+    eprintln!("toastdeck: {message}");
+    logfile::write(message);
+}
+
+/// The name of a capture access state, as written to the log.
+pub fn access_name(access: CaptureAccess) -> &'static str {
+    match access {
+        CaptureAccess::Disabled => "disabled",
+        CaptureAccess::Allowed => "allowed",
+        CaptureAccess::Denied => "denied",
+        CaptureAccess::Unspecified => "unspecified",
+        CaptureAccess::Unavailable => "unavailable",
+    }
+}
+
+/// Whether `answer` is an error that differs from the last one logged, and stores it in `last`.
+///
+/// The capture thread asks again every 1.5 s, so the same error would otherwise be logged over
+/// and over. A successful answer clears `last` and is never new.
+pub fn is_new_error(last: &mut Option<String>, answer: &Result<CaptureAccess, String>) -> bool {
+    match answer {
+        Ok(_) => {
+            *last = None;
+            false
+        }
+        Err(text) => {
+            if last.as_deref() == Some(text.as_str()) {
+                false
+            } else {
+                *last = Some(text.clone());
+                true
+            }
+        }
+    }
+}
+
 /// Applies one event from the mailbox to the deck; returns true when the deck changed.
 ///
 /// `answer_access` gives the answer to an access request, which is sent back on the
@@ -384,6 +425,10 @@ pub fn run(corner: Option<Corner>, demo: bool) -> i32 {
         }
     };
 
+    logfile::log_panics();
+    let start_note = if demo { " (demo)" } else { "" };
+    logfile::write(&format!("started, version {}{start_note}", crate::VERSION));
+
     let loaded = settings::load();
     // The flag is for this run only and is not saved; the saved corner is the default.
     let start_corner = corner.unwrap_or(loaded.corner);
@@ -391,14 +436,15 @@ pub fn run(corner: Option<Corner>, demo: bool) -> i32 {
     if refreshes_autostart(&loaded, demo) {
         // Refreshes the Run value, in case the program moved since it was written.
         if let Err(error) = autostart::set_enabled(true) {
-            eprintln!("toastdeck: could not refresh start with Windows: {error}");
+            report(&format!("could not refresh start with Windows: {error}"));
         }
     }
 
     let mut overlay = match Overlay::new(start_corner) {
         Ok(overlay) => overlay,
         Err(error) => {
-            eprintln!("toastdeck: could not create the overlay window: {error}");
+            report(&format!("could not create the overlay window: {error}"));
+            logfile::write("stopped");
             return 1;
         }
     };
@@ -426,6 +472,7 @@ pub fn run(corner: Option<Corner>, demo: bool) -> i32 {
         tray: None,
         settings: loaded,
         corner_override: corner,
+        last_access_error: None,
     };
     app.overlay.render(app.deck.toasts(), app.hover);
 
@@ -456,7 +503,9 @@ pub fn run(corner: Option<Corner>, demo: bool) -> i32 {
             }
         }
         Err(error) => {
-            eprintln!("toastdeck: could not create the tray icon, running without it: {error}");
+            report(&format!(
+                "could not create the tray icon, running without it: {error}"
+            ));
         }
     }
 
@@ -468,6 +517,7 @@ pub fn run(corner: Option<Corner>, demo: bool) -> i32 {
     }
     // Dropping the handler releases the overlay, which destroys its window.
     window::set_handler(Box::new(|_| {}));
+    logfile::write("stopped");
     code
 }
 
@@ -506,7 +556,7 @@ fn apply_settings_command(app: &mut App, command: TrayCommand) {
             if let Err(error) = autostart::set_enabled(on) {
                 // The change did not happen, so the setting goes back to its old value.
                 app.settings.start_with_windows = !on;
-                eprintln!("toastdeck: could not change start with Windows: {error}");
+                report(&format!("could not change start with Windows: {error}"));
             }
         }
         Change::HighPriority(on) => autostart::apply_priority(on),
@@ -526,7 +576,7 @@ fn apply_settings_command(app: &mut App, command: TrayCommand) {
         }
     }
     if let Err(error) = settings::save(&app.settings) {
-        eprintln!("toastdeck: could not save the settings: {error}");
+        report(&format!("could not save the settings: {error}"));
     }
     sync_tray(app);
     if redraw {
@@ -562,12 +612,24 @@ fn handle(app: &mut App, message: UiMessage, mailbox: &Mailbox<Event>) {
             let mut chime = false;
             for event in mailbox.drain() {
                 if let Some(access) = access_of(&event) {
+                    if access != app.access {
+                        logfile::write(&format!("notification access: {}", access_name(access)));
+                    }
                     app.access = access;
                     access_seen = true;
                 }
                 // Checked before the event is applied, so the deck still lacks the new card.
                 chime |= chime_wanted(&app.deck, &event);
-                changed |= apply_event(&mut app.deck, event, read_or_request_access);
+                let last_error = &mut app.last_access_error;
+                changed |= apply_event(&mut app.deck, event, |force| {
+                    let answer = read_or_request_access(force);
+                    if is_new_error(last_error, &answer) {
+                        if let Err(error) = &answer {
+                            report(&format!("notification access error: {error}"));
+                        }
+                    }
+                    answer
+                });
             }
             if changed || access_seen {
                 sync_tray(app);
@@ -852,6 +914,28 @@ mod tests {
     fn quit_command_asks_to_quit() {
         let mut deck = Deck::new();
         assert_eq!(apply_command(&mut deck, TrayCommand::Quit), Outcome::Quit);
+    }
+
+    #[test]
+    fn access_names_are_the_logged_words() {
+        assert_eq!(access_name(CaptureAccess::Disabled), "disabled");
+        assert_eq!(access_name(CaptureAccess::Allowed), "allowed");
+        assert_eq!(access_name(CaptureAccess::Denied), "denied");
+        assert_eq!(access_name(CaptureAccess::Unspecified), "unspecified");
+        assert_eq!(access_name(CaptureAccess::Unavailable), "unavailable");
+    }
+
+    #[test]
+    fn only_a_changed_access_error_is_new() {
+        let mut last = None;
+        let failure = Err("first".to_string());
+        assert!(is_new_error(&mut last, &failure));
+        assert_eq!(last.as_deref(), Some("first"));
+        assert!(!is_new_error(&mut last, &failure));
+        assert!(is_new_error(&mut last, &Err("second".to_string())));
+        assert!(!is_new_error(&mut last, &Ok(CaptureAccess::Allowed)));
+        assert_eq!(last, None);
+        assert!(is_new_error(&mut last, &failure));
     }
 
     #[test]
