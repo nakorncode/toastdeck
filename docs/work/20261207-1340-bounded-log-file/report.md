@@ -17,7 +17,7 @@ toastdeck now writes its starts, stops, notification access changes, errors and 
 
 | Acceptance | Proof | Evidence |
 |---|---|---|
-| `logfile` tests prove format, rotation, bound and fallback | ran | task 01 |
+| `logfile` tests prove format, rotation, bound and fallback | ran | evidence/task-01.md |
 | `scripts/e2e-tray.ps1` finds a start and a stop line | ran | evidence/e2e-tray.txt |
 | The README says where the log is, what it holds and how large it gets | read | Read the `## Log` section against `src/logfile.rs` and `src/app.rs` |
 
