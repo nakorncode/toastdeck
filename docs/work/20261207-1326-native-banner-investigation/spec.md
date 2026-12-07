@@ -19,7 +19,7 @@ investigated again each time it comes up.
 
 | # | Decision | Why | Source |
 |---|---|---|---|
-| D1 | toastdeck offers no setting that hides the Windows banner, and writes no Windows notification setting | No documented way exists; the remaining route edits undocumented per-app registry values that stay changed if the app is removed or crashes | proposed: the owner may prefer to test the unsupported per-app registry route on their own machine |
+| D1 | toastdeck offers no setting that hides the Windows banner, and writes no Windows notification setting | No documented way was found; the remaining route edits undocumented per-app registry values that stay changed if the app is removed or crashes | proposed: the owner may prefer to test the unsupported per-app registry route on their own machine |
 | D2 | The findings go to a research record and the choice to a decision record | The question will come up again and the evidence should not be gathered twice | assistant |
 | D3 | Nothing on the machine is changed to test a mechanism | Changing Windows notification settings reaches outside the repository | assistant |
 
