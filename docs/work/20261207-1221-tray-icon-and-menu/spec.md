@@ -32,11 +32,11 @@ Withdrawn: a Settings entry that does nothing; a double-click action; a balloon 
 
 ## Acceptance
 
-- [ ] `cargo test --locked --lib` passes, with unit tests for the menu model, the tooltip text, the command mapping and the single-instance guard
-- [ ] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
-- [ ] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
-- [ ] `scripts/e2e-tray.ps1` starts `toastdeck.exe`, finds the tray window, confirms the icon has a rectangle on the taskbar (`Shell_NotifyIconGetRect`), starts a second copy and sees it exit, sends `Quit` and sees the process end within 5 seconds, and prints `PASS` (exit 0) or `FAIL <reason>` (exit 1)
-- [ ] After the process ends the icon is gone (no stale rectangle)
+- [x] `cargo test --locked --lib` passes, with unit tests for the menu model, the tooltip text, the command mapping and the single-instance guard
+- [x] `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --all --check` pass
+- [x] `cargo tree --locked --depth 1` lists `windows` as the only runtime dependency
+- [x] `scripts/e2e-tray.ps1` starts `toastdeck.exe`, finds the tray window, confirms the icon has a rectangle on the taskbar (`Shell_NotifyIconGetRect`), starts a second copy and sees it exit, sends `Quit` and sees the process end within 5 seconds, and prints `PASS` (exit 0) or `FAIL <reason>` (exit 1)
+- [x] After the process ends the icon is gone (no stale rectangle)
 
 ## Out of scope
 

@@ -1,0 +1,4 @@
+toastdeck v0.1.0 (G:\NakornCode\git\toastdeck\.loom\worktrees\20261207-1221-tray-icon-and-menu)
+└── windows v0.61.3
+[build-dependencies]
+└── winresource v0.1.34
