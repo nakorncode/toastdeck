@@ -1,6 +1,6 @@
 ---
 id: 20261207-1234-settings-in-the-tray-menu
-status: open
+status: active
 created: 2026-12-07T12:34:00+07:00
 kind: feature
 ---
