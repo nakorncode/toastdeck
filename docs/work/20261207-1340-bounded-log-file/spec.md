@@ -29,10 +29,10 @@ Withdrawn: the Windows event log; log levels; a menu entry that opens the log.
 
 ## Acceptance
 
-- [ ] `cargo test --locked --lib logfile` proves the line format, the rotation at the limit, the bound
+- [x] `cargo test --locked --lib logfile` proves the line format, the rotation at the limit, the bound
   after many lines and the fallback when the rename fails.
-- [ ] `scripts/e2e-tray.ps1` finds a start line and a stop line in the log of its temporary folder.
-- [ ] The README says where the log is, what it holds and how large it can get.
+- [x] `scripts/e2e-tray.ps1` finds a start line and a stop line in the log of its temporary folder.
+- [x] The README says where the log is, what it holds and how large it can get.
 
 ## Out of scope
 
