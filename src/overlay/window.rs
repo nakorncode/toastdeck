@@ -66,7 +66,7 @@ const ACCENT_INSET: i32 = 4;
 const ACCENT_MARGIN: i32 = 12;
 /// Space on each side of the label in the header count chip, in DIPs.
 const CHIP_PAD: i32 = 12;
-/// Number of shadow layers under a card or the header.
+/// Number of shadow layers under a card or a header chip.
 const SHADOW_LAYERS: i32 = 4;
 /// Growth of each shadow layer on every side, per layer, in DIPs.
 const SHADOW_STEP: f32 = 1.5;
