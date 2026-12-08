@@ -1,6 +1,6 @@
 ---
 id: 20261208-0807-tray-menu-cursor-and-icon-polish
-status: active
+status: done
 created: 2026-12-08T08:07:57+07:00
 kind: feature
 ---
@@ -33,15 +33,15 @@ application id (writes to the registry); an About window.
 
 ## Acceptance
 
-- [ ] The art of every icon image spans at least 90 percent of the canvas width.
-- [ ] `Settings` starts with `Start with Windows`, `High priority`, then a separator; with the first off
+- [x] The art of every icon image spans at least 90 percent of the canvas width.
+- [x] `Settings` starts with `Start with Windows`, `High priority`, then a separator; with the first off
   the second is greyed and unchecked.
-- [ ] The process priority is raised only while both settings are on.
-- [ ] `Sound tone` lists 53 tones in three columns, and every tone passes the WAV test in `cargo test`.
-- [ ] A test notification from the menu is read by the notification listener.
-- [ ] The top menu holds `Send test notification` and `About`, and `About` shows the crate version.
-- [ ] The overlay window shows the arrow, and the hand over the close button and `Clear all`.
-- [ ] `cargo fmt --all --check`, `cargo clippy --locked --all-targets -- -D warnings` and
+- [x] The process priority is raised only while both settings are on.
+- [x] `Sound tone` lists 53 tones in three columns, and every tone passes the WAV test in `cargo test`.
+- [x] A test notification from the menu is read by the notification listener.
+- [x] The top menu holds `Send test notification` and `About`, and `About` shows the crate version.
+- [x] The overlay window shows the arrow, and the hand over the close button and `Clear all`.
+- [x] `cargo fmt --all --check`, `cargo clippy --locked --all-targets -- -D warnings` and
   `cargo test --locked` pass.
 
 ## Out of scope
