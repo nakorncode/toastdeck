@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { buildIco } from './make-ico.mjs';
 
-const SIZES = [16, 24, 32, 48, 64, 128, 256];
+const SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function pngPath(size) {
@@ -31,16 +31,16 @@ test('builds the committed ico', async () => {
 
   assert.equal(built.readUInt16LE(0), 0);
   assert.equal(built.readUInt16LE(2), 1);
-  assert.equal(built.readUInt16LE(4), 7);
+  assert.equal(built.readUInt16LE(4), SIZES.length);
 
   const widths = [];
   const offsets = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < SIZES.length; i++) {
     const entry = 6 + 16 * i;
     widths.push(built[entry]);
     offsets.push(built.readUInt32LE(entry + 12));
   }
-  assert.deepEqual(widths, [16, 24, 32, 48, 64, 128, 0]);
+  assert.deepEqual(widths, [16, 20, 24, 32, 40, 48, 64, 128, 0]);
   for (const offset of offsets) {
     assert.ok(built.subarray(offset, offset + 8).equals(PNG_SIGNATURE));
   }
