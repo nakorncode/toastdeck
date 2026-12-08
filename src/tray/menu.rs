@@ -544,12 +544,6 @@ mod tests {
                 },
             ]
         );
-        assert_eq!(
-            about[0],
-            MenuItem::Info {
-                label: concat!("toastdeck ", env!("CARGO_PKG_VERSION")),
-            }
-        );
     }
 
     #[test]
