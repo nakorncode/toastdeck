@@ -7,10 +7,8 @@ fn main() {
         res.set_icon("assets/icons/toastdeck.ico");
         res.set_manifest_file("assets/app.manifest");
         res.set("ProductName", "toastdeck");
-        res.set(
-            "FileDescription",
-            "toastdeck - persistent toast notifications",
-        );
+        // Windows names the sender of the test notification after this.
+        res.set("FileDescription", "toastdeck");
         res.set("LegalCopyright", "Copyright (c) 2026 NakornCode");
         res.set("OriginalFilename", "toastdeck.exe");
         res.compile().expect("failed to embed Windows resources");

@@ -5,7 +5,7 @@
 - Windows 11 (Windows 10 is untested).
 - The stable Rust toolchain with the MSVC target; `rust-version` in `Cargo.toml` is the oldest accepted.
 - [NSIS 3](https://nsis.sourceforge.io), only for the setup file.
-- Node.js, only for the icon script.
+- Node.js, only for the icon script and its test.
 
 ## Build and check
 
