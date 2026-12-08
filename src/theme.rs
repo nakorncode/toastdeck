@@ -73,10 +73,6 @@ pub struct Palette {
     pub muted: Colour,
     /// The accent used for highlights.
     pub accent: Colour,
-    /// The header bar background.
-    pub header: Colour,
-    /// The button background.
-    pub button: Colour,
     /// The button background under the pointer.
     pub button_hover: Colour,
     /// The close button background under the pointer.
@@ -103,8 +99,6 @@ pub const DARK: Palette = Palette {
     text: hex(0xF7F8FC, 1.0),
     muted: hex(0xAAB2C5, 1.0),
     accent: hex(0x818CF8, 1.0),
-    header: hex(0x171B24, 0.94),
-    button: hex(0x2F3748, 1.0),
     button_hover: hex(0x3D4760, 1.0),
     close_hover: hex(0xFFFFFF, 0.16),
     shadow: hex(0x000000, 0.28),
@@ -118,8 +112,6 @@ pub const LIGHT: Palette = Palette {
     text: hex(0x171A24, 1.0),
     muted: hex(0x555C70, 1.0),
     accent: hex(0x4F46E5, 1.0),
-    header: hex(0xF4F5FB, 0.96),
-    button: hex(0xE3E5F2, 1.0),
     button_hover: hex(0xD3D6EB, 1.0),
     close_hover: hex(0x000000, 0.08),
     shadow: hex(0x000000, 0.18),
@@ -252,9 +244,12 @@ mod tests {
             assert_readable("text on card", palette.text, background, TEXT_RATIO);
             assert_readable("muted on card", palette.muted, background, TEXT_RATIO);
         }
-        for background in [palette.header, palette.button, palette.button_hover] {
-            assert_readable("text on bar", palette.text, background, TEXT_RATIO);
-        }
+        assert_readable(
+            "text on chip",
+            palette.text,
+            palette.button_hover,
+            TEXT_RATIO,
+        );
     }
 
     #[test]
@@ -264,9 +259,12 @@ mod tests {
             assert_readable("text on card", palette.text, background, TEXT_RATIO);
             assert_readable("muted on card", palette.muted, background, TEXT_RATIO);
         }
-        for background in [palette.header, palette.button, palette.button_hover] {
-            assert_readable("text on bar", palette.text, background, TEXT_RATIO);
-        }
+        assert_readable(
+            "text on chip",
+            palette.text,
+            palette.button_hover,
+            TEXT_RATIO,
+        );
     }
 
     #[test]

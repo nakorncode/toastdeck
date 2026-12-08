@@ -20,7 +20,7 @@ pub const CLOSE_INSET: i32 = 8;
 /// Height of the header row.
 pub const HEADER_HEIGHT: i32 = 28;
 /// Width of the "Clear all" button.
-pub const CLEAR_WIDTH: i32 = 88;
+pub const CLEAR_WIDTH: i32 = 80;
 /// Distance between the window and the work-area edge it sits in.
 pub const MARGIN: i32 = 16;
 /// Space between two text lines inside a card.

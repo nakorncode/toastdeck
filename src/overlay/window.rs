@@ -28,8 +28,8 @@ use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT,
     DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_MEASURING_MODE_NATURAL,
     DWRITE_PARAGRAPH_ALIGNMENT, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT,
-    DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_METRICS,
-    DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
+    DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_METRICS, DWRITE_TRIMMING,
+    DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::{
@@ -58,18 +58,14 @@ use crate::theme::{self, Palette};
 
 /// Corner radius of a card in DIPs.
 const CARD_RADIUS: f32 = 12.0;
-/// Corner radius of the header backdrop in DIPs.
-const HEADER_RADIUS: f32 = 10.0;
-/// Corner radius of the "Clear all" button in DIPs.
-const BUTTON_RADIUS: f32 = 8.0;
 /// Width of the accent bar on the left edge of a card in DIPs.
 const ACCENT_WIDTH: i32 = 3;
 /// Distance of the accent bar from the card's left edge in DIPs.
 const ACCENT_INSET: i32 = 4;
 /// Distance of the accent bar from the card's top and bottom edges in DIPs.
 const ACCENT_MARGIN: i32 = 12;
-/// Left padding of the header count text in DIPs.
-const HEADER_TEXT_PAD: f32 = 10.0;
+/// Space on each side of the label in the header count chip, in DIPs.
+const CHIP_PAD: i32 = 12;
 /// Number of shadow layers under a card or the header.
 const SHADOW_LAYERS: i32 = 4;
 /// Growth of each shadow layer on every side, per layer, in DIPs.
@@ -80,8 +76,6 @@ const SHADOW_OFFSET: f32 = 2.0;
 const SHADOW_LAYER_ALPHA: f32 = 0.25;
 /// Width of the card border in DIPs.
 const BORDER_WIDTH: f32 = 1.0;
-/// Font size of the header row in points.
-const HEADER_FONT: f32 = 12.0;
 /// Font size of the "Clear all" label in points.
 const BUTTON_FONT: f32 = 12.0;
 /// Font size of the close glyph in points.
@@ -646,10 +640,6 @@ struct Brushes {
     text: ID2D1SolidColorBrush,
     /// Sender line.
     muted: ID2D1SolidColorBrush,
-    /// Fill of the header backdrop.
-    header: ID2D1SolidColorBrush,
-    /// Fill of the "Clear all" button.
-    button: ID2D1SolidColorBrush,
     /// Fill of the "Clear all" button under the pointer.
     button_hover: ID2D1SolidColorBrush,
     /// Disc behind a close glyph under the pointer.
@@ -669,8 +659,6 @@ impl Brushes {
             accent: solid(target, palette.accent)?,
             text: solid(target, palette.text)?,
             muted: solid(target, palette.muted)?,
-            header: solid(target, palette.header)?,
-            button: solid(target, palette.button)?,
             button_hover: solid(target, palette.button_hover)?,
             close_hover: solid(target, palette.close_hover)?,
             shadow: solid(target, [red, green, blue, alpha * SHADOW_LAYER_ALPHA])?,
@@ -688,8 +676,6 @@ impl Brushes {
             &self.accent,
             &self.text,
             &self.muted,
-            &self.header,
-            &self.button,
             &self.button_hover,
             &self.close_hover,
             &self.shadow,
@@ -720,8 +706,6 @@ struct Drawing {
     title: IDWriteTextFormat,
     /// Body format: wrapped, trimmed.
     body: IDWriteTextFormat,
-    /// Header row format: left aligned.
-    header: IDWriteTextFormat,
     /// Button label format: centred.
     button: IDWriteTextFormat,
     /// Close glyph format: centred.
@@ -758,13 +742,6 @@ impl Drawing {
         single_line(&dwrite, &title)?;
         let body = text_format(&dwrite, layout::BODY_FONT, DWRITE_FONT_WEIGHT_NORMAL)?;
         ellipsis(&dwrite, &body)?;
-        let header = text_format(&dwrite, HEADER_FONT, DWRITE_FONT_WEIGHT_NORMAL)?;
-        align(
-            &header,
-            DWRITE_TEXT_ALIGNMENT_LEADING,
-            DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
-        )?;
-        single_line(&dwrite, &header)?;
         let button = text_format(&dwrite, BUTTON_FONT, DWRITE_FONT_WEIGHT_NORMAL)?;
         align(
             &button,
@@ -789,7 +766,6 @@ impl Drawing {
             caption,
             title,
             body,
-            header,
             button,
             close,
         })
@@ -882,24 +858,23 @@ impl Drawing {
         }
 
         if let (Some(header), Some(clear)) = (picture.header, picture.clear) {
-            self.shadow(header, HEADER_RADIUS);
-            self.fill(header, HEADER_RADIUS, &self.brushes.header);
             let label = wide(&header_text(texts.len()));
-            let mut count = d2d(header);
-            count.left += HEADER_TEXT_PAD;
-            self.text(&label, &self.header, count, &self.brushes.text);
+            // The count chip hugs its text; the row between the two chips stays transparent.
+            let room = clear.left - header.left - layout::GAP;
+            let width = self
+                .label_width(&label, room as f32)
+                .map_or(room, |width| width.ceil() as i32 + 2 * CHIP_PAD);
+            let count = layout::Rect {
+                width: width.min(room),
+                ..header
+            };
+            self.chip(count, &label, &self.brushes.card, &self.brushes.muted);
             let fill = if hover == Some(Hit::ClearAll) {
                 &self.brushes.button_hover
             } else {
-                &self.brushes.button
+                &self.brushes.card
             };
-            self.fill(clear, BUTTON_RADIUS, fill);
-            self.text(
-                &wide(CLEAR_LABEL),
-                &self.button,
-                d2d(clear),
-                &self.brushes.text,
-            );
+            self.chip(clear, &wide(CLEAR_LABEL), fill, &self.brushes.text);
         }
 
         let glyph = wide(CLOSE_GLYPH);
@@ -1006,6 +981,38 @@ impl Drawing {
                     .FillRoundedRectangle(&rounded, &self.brushes.shadow)
             };
         }
+    }
+
+    /// Draws a pill-shaped chip of the header row with its label centred in it.
+    fn chip(
+        &self,
+        rect: layout::Rect,
+        label: &[u16],
+        fill: &ID2D1SolidColorBrush,
+        ink: &ID2D1SolidColorBrush,
+    ) {
+        let radius = rect.height as f32 / 2.0;
+        self.shadow(rect, radius);
+        self.fill(rect, radius, fill);
+        self.outline(rect, radius, &self.brushes.border);
+        self.text(label, &self.button, d2d(rect), ink);
+    }
+
+    /// The width in DIPs of `label` in the chip format, at most `max_width`.
+    fn label_width(&self, label: &[u16], max_width: f32) -> windows::core::Result<f32> {
+        // SAFETY: the text slice and the format are valid for the call.
+        let text_layout = unsafe {
+            self.dwrite.CreateTextLayout(
+                label,
+                &self.button,
+                max_width,
+                layout::HEADER_HEIGHT as f32,
+            )?
+        };
+        let mut metrics = DWRITE_TEXT_METRICS::default();
+        // SAFETY: the metrics struct is a local that lives for the call.
+        unsafe { text_layout.GetMetrics(&mut metrics)? };
+        Ok(metrics.width.min(max_width))
     }
 
     /// Draws the accent bar inside the left edge of a card, with rounded ends.
