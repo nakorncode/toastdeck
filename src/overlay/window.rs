@@ -532,8 +532,9 @@ unsafe extern "system" fn window_proc(
         _ => return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     };
     deliver(message);
-    if msg == WM_MOUSEMOVE {
-        // The handler's render has chosen the cursor for this pointer position, so set it now.
+    if matches!(msg, WM_MOUSEMOVE | WM_LBUTTONUP) {
+        // The handler's render has chosen the cursor for this pointer position, so set it now. A
+        // click can move the cards under a still pointer, which sends no WM_SETCURSOR.
         apply_wanted_cursor();
     }
     LRESULT(0)
