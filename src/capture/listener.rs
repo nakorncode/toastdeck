@@ -181,7 +181,7 @@ fn run(mailbox: &Mailbox<Event>, stop: &AtomicBool, retry: &AtomicBool) {
         if matches!(access, CaptureAccess::Denied | CaptureAccess::Unspecified) && !announced {
             announced = true;
             mailbox.post(Event::Push {
-                toast: Toast::status(DENIED_ID, "toastdeck", DENIED_TEXT, true),
+                toast: Toast::status(DENIED_ID, "ToastDeck", DENIED_TEXT, true),
                 sound: false,
             });
         }

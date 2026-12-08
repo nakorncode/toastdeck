@@ -244,7 +244,7 @@ pub fn menu_items(state: MenuState) -> Vec<MenuItem> {
 fn about_items() -> Vec<MenuItem> {
     vec![
         MenuItem::Info {
-            label: concat!("toastdeck ", env!("CARGO_PKG_VERSION")),
+            label: concat!("ToastDeck ", env!("CARGO_PKG_VERSION")),
         },
         MenuItem::Info {
             label: "Sounds: Android Open Source Project",
@@ -379,9 +379,9 @@ fn corner_label(corner: Corner) -> &'static str {
 /// Returns the tooltip for a deck holding `cards` cards, never longer than [`TOOLTIP_LIMIT`] UTF-16 units.
 pub fn tooltip(cards: usize) -> String {
     let text = match cards {
-        0 => "toastdeck".to_string(),
-        1 => "toastdeck - 1 notification".to_string(),
-        many => format!("toastdeck - {many} notifications"),
+        0 => "ToastDeck".to_string(),
+        1 => "ToastDeck - 1 notification".to_string(),
+        many => format!("ToastDeck - {many} notifications"),
     };
     truncate_utf16(&text, TOOLTIP_LIMIT)
 }
@@ -534,7 +534,7 @@ mod tests {
             about,
             [
                 MenuItem::Info {
-                    label: concat!("toastdeck ", env!("CARGO_PKG_VERSION")),
+                    label: concat!("ToastDeck ", env!("CARGO_PKG_VERSION")),
                 },
                 MenuItem::Info {
                     label: "Sounds: Android Open Source Project",
@@ -932,9 +932,9 @@ mod tests {
 
     #[test]
     fn tooltip_for_zero_one_and_many() {
-        assert_eq!(tooltip(0), "toastdeck");
-        assert_eq!(tooltip(1), "toastdeck - 1 notification");
-        assert_eq!(tooltip(5), "toastdeck - 5 notifications");
+        assert_eq!(tooltip(0), "ToastDeck");
+        assert_eq!(tooltip(1), "ToastDeck - 1 notification");
+        assert_eq!(tooltip(5), "ToastDeck - 5 notifications");
     }
 
     #[test]

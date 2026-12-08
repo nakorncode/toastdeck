@@ -1,6 +1,6 @@
-# toastdeck
+# ToastDeck
 
-Windows shows a toast notification for a few seconds and then it is gone, one at a time. If you were away from your PC, you cannot tell what happened. toastdeck keeps your notifications on screen as a stack of cards until you dismiss them, so you come back to everything you missed.
+Windows shows a toast notification for a few seconds and then it is gone, one at a time. If you were away from your PC, you cannot tell what happened. ToastDeck keeps your notifications on screen as a stack of cards until you dismiss them, so you come back to everything you missed.
 
 - Cards stay until you dismiss them, or for a time you choose.
 - Light and dark themes, a screen corner of your choice and a chime from 48 Android notification tones.
@@ -12,13 +12,13 @@ Early development. There is no published release yet; until there is one, [build
 
 ## Install
 
-Run `toastdeck-setup-<version>.exe`. It asks no questions: it installs toastdeck for your account to `%LOCALAPPDATA%\Programs\toastdeck`, adds a Start menu entry and starts it. No administrator rights are needed.
+Run `toastdeck-setup-<version>.exe`. It asks no questions: it installs ToastDeck for your account to `%LOCALAPPDATA%\Programs\toastdeck`, adds a Start menu entry and starts it. No administrator rights are needed.
 
 The setup file is not code-signed, so Windows SmartScreen may warn about an unknown publisher.
 
 ## First run
 
-toastdeck has no main window. It puts an icon in the notification area (Windows may keep it behind the arrow next to the clock) and waits for notifications.
+ToastDeck has no main window. It puts an icon in the notification area (Windows may keep it behind the arrow next to the clock) and waits for notifications.
 
 It needs permission to read your notifications. When the permission is off, a card says so: turn on notification access in Windows Settings under Privacy & security, then choose `Retry notification access` in the tray menu.
 
@@ -32,11 +32,11 @@ To start it with Windows, open the tray menu and choose `Settings`, then `Start 
 - Click `Clear all` above the cards to dismiss them all, except the notice that notification access is off, which has its own close button. The header also shows how many cards there are.
 - When the cards do not fit on the screen, the newest are shown and the others come into view as you dismiss.
 
-What toastdeck does not do:
+What ToastDeck does not do:
 
 - The Windows banner still appears next to the card. [Why there is no setting to hide it](docs/decisions/20261207-1327-no-setting-to-hide-the-windows-banner.md).
 - Dismissing a card does not remove the notification from the Windows notification list, and clearing it there does not remove the card.
-- Notifications that arrived before toastdeck started are not shown.
+- Notifications that arrived before ToastDeck started are not shown.
 - Cards are not kept across a restart, and at most 50 are held; the oldest go first.
 - Cards appear on the primary monitor.
 
@@ -47,9 +47,9 @@ What toastdeck does not do:
 - `Send test notification` sends a real Windows notification, so you can see it arrive as a card.
 - `Settings` opens the choices below.
 - `About` shows the version, where the sounds come from and the licence.
-- `Quit` ends toastdeck and removes the icon.
+- `Quit` ends ToastDeck and removes the icon.
 
-Only one copy runs at a time; starting toastdeck while it is already running does nothing.
+Only one copy runs at a time; starting ToastDeck while it is already running does nothing.
 
 ## Settings
 
@@ -57,10 +57,10 @@ Each choice takes effect at once and is saved at once.
 
 | Setting | What it does | Default |
 |---|---|---|
-| `Start with Windows` | Starts toastdeck when you sign in | Off |
-| `High priority` | Raises the priority of the toastdeck process. Available while `Start with Windows` is on | Off |
+| `Start with Windows` | Starts ToastDeck when you sign in | Off |
+| `High priority` | Raises the priority of the ToastDeck process. Available while `Start with Windows` is on | Off |
 | `Play sound` | Plays a chime when a new card arrives | On |
-| `Sound tone` | Chooses the chime from 48 Android notification tones. Choosing one plays it | Argon |
+| `Sound tone` | Chooses the chime from 48 Android notification tones. Rest the pointer on one to hear it; click to choose it | Argon |
 | `Card duration` | 10 seconds, 30 seconds, 1 minute, 5 minutes, or until dismissed | Until dismissed |
 | `Screen corner` | Where the cards stack | Bottom right |
 | `Theme` | `System` follows the Windows app theme; `Light` and `Dark` stay as chosen | System |
@@ -79,15 +79,15 @@ Notification text is held in memory only, while its card exists. In `%APPDATA%\t
 | What you see | What to try |
 |---|---|
 | Not sure it works | Choose `Send test notification`: a card should appear within about two seconds |
-| No card for a notification | Choose `Retry notification access`; if it is greyed out, quit toastdeck and start it again, which clears the cards. Check that the app's notifications are turned on in Windows: an app that draws its own pop-up sends no Windows notification for toastdeck to read |
-| No chime | Check `Play sound`, the output volume and the volume of toastdeck in the Windows volume mixer |
+| No card for a notification | Choose `Retry notification access`; if it is greyed out, quit ToastDeck and start it again, which clears the cards. Check that the app's notifications are turned on in Windows: an app that draws its own pop-up sends no Windows notification for ToastDeck to read |
+| No chime | Check `Play sound`, the output volume and the volume of ToastDeck in the Windows volume mixer |
 | It does not start at sign-in | Turn `Start with Windows` off and on again, and check the startup apps list in Task Manager |
-| No tray icon | Look behind the arrow next to the clock; otherwise start toastdeck from the Start menu |
+| No tray icon | Look behind the arrow next to the clock; otherwise start ToastDeck from the Start menu |
 | Anything else | Read `toastdeck.log` and attach it to your report |
 
 ## Update and remove
 
-- **Update:** run the newer setup file. It closes the running toastdeck first.
+- **Update:** run the newer setup file. It closes the running ToastDeck first.
 - **Remove:** use the list of installed apps in Windows Settings. This removes the program, the Start menu entry and the start-with-Windows entry. Your settings and log in `%APPDATA%\toastdeck` are kept; delete that folder to remove them too.
 
 ## Contributing

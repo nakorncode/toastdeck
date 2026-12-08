@@ -6,9 +6,9 @@ fn main() {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("assets/icons/toastdeck.ico");
         res.set_manifest_file("assets/app.manifest");
-        res.set("ProductName", "toastdeck");
+        res.set("ProductName", "ToastDeck");
         // Windows names the sender of the test notification after this.
-        res.set("FileDescription", "toastdeck");
+        res.set("FileDescription", "ToastDeck");
         res.set("LegalCopyright", "Copyright (c) 2026 NakornCode");
         res.set("OriginalFilename", "toastdeck.exe");
         res.compile().expect("failed to embed Windows resources");

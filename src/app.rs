@@ -29,7 +29,7 @@ use crate::tray::window::Tray;
 const TEST_TITLE: &str = "Test notification";
 
 /// Body of the test notification sent from the tray menu.
-const TEST_BODY: &str = "If you can read this on a toastdeck card, notifications are working.";
+const TEST_BODY: &str = "If you can read this on a ToastDeck card, notifications are working.";
 
 /// Longest application id accepted, in bytes (ids are ASCII, so bytes are characters).
 const MAX_APP_ID_LEN: usize = 256;

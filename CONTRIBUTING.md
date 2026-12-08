@@ -1,4 +1,4 @@
-# Contributing to toastdeck
+# Contributing to ToastDeck
 
 ## Requirements
 
@@ -28,7 +28,7 @@ The C runtime is linked statically (`.cargo/config.toml`), so the program starts
 
 ## Command line
 
-- `--demo` shows three sample cards. It runs beside a real toastdeck and does not change the start-with-Windows entry.
+- `--demo` shows three sample cards. It runs beside a real ToastDeck and does not change the start-with-Windows entry.
 - `--corner <name>` sets the corner for this run only: `top-left`, `top-right`, `bottom-left` or `bottom-right`.
 - `--dump-toasts [--out <file>]` prints captured notifications to the console, or appends them to a file. The output holds notification text, so do not attach it to a public report unread. It does not take `--corner` or `--demo`.
 
@@ -36,7 +36,7 @@ Set `TOASTDECK_SETTINGS_DIR` to a temporary folder to keep settings and log away
 
 ## End-to-end checks
 
-These need a desktop session and are not run by CI, except the installer check in the release workflow. Quit your own toastdeck first. Run each with `powershell -ExecutionPolicy Bypass -File scripts/<name>`.
+These need a desktop session and are not run by CI, except the installer check in the release workflow. Quit your own ToastDeck first. Run each with `powershell -ExecutionPolicy Bypass -File scripts/<name>`.
 
 | Script | Checks | Side effects |
 |---|---|---|

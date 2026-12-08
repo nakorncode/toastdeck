@@ -39,16 +39,16 @@ Report-Ok 'exe'
 # (3) Version information.
 $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
 
-if ($info.ProductName -eq 'toastdeck') {
+if ($info.ProductName -ceq 'ToastDeck') {
     Report-Ok 'product-name'
 } else {
-    Report-Fail 'product-name' "expected 'toastdeck', got '$($info.ProductName)'"
+    Report-Fail 'product-name' "expected 'ToastDeck', got '$($info.ProductName)'"
 }
 
-if ($info.FileDescription -and $info.FileDescription.StartsWith('toastdeck')) {
+if ($info.FileDescription -and $info.FileDescription.StartsWith('ToastDeck')) {
     Report-Ok 'file-description'
 } else {
-    Report-Fail 'file-description' "expected prefix 'toastdeck', got '$($info.FileDescription)'"
+    Report-Fail 'file-description' "expected prefix 'ToastDeck', got '$($info.FileDescription)'"
 }
 
 if ($info.FileVersion -and $info.FileVersion.StartsWith('0.1.0')) {

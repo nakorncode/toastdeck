@@ -27,7 +27,7 @@ RequestExecutionLevel user
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define WM_CLOSE_MESSAGE 0x0010
 
-Name "toastdeck"
+Name "ToastDeck"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\toastdeck"
 Icon "${REPO}\assets\icons\toastdeck.ico"
@@ -35,8 +35,8 @@ UninstallIcon "${REPO}\assets\icons\toastdeck.ico"
 AutoCloseWindow true
 
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey "ProductName" "toastdeck"
-VIAddVersionKey "FileDescription" "toastdeck setup"
+VIAddVersionKey "ProductName" "ToastDeck"
+VIAddVersionKey "FileDescription" "ToastDeck setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "CompanyName" "NakornCode"
@@ -83,8 +83,8 @@ Function ${PREFIX}RequireFreeExe
     Sleep 250
     Goto next
   busy:
-    MessageBox MB_OK|MB_ICONSTOP "toastdeck is still running. Quit it and try again." /SD IDOK
-    Abort "toastdeck is still running."
+    MessageBox MB_OK|MB_ICONSTOP "ToastDeck is still running. Quit it and try again." /SD IDOK
+    Abort "ToastDeck is still running."
   opened:
     FileClose $0
   free:
@@ -111,9 +111,11 @@ Section "Install"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
 !ifndef TEST_INSTALL
-  CreateShortcut "$SMPROGRAMS\toastdeck.lnk" "$INSTDIR\toastdeck.exe"
+  ; An old lowercase shortcut is the same file on Windows; delete it before writing the new name.
+  Delete "$SMPROGRAMS\ToastDeck.lnk"
+  CreateShortcut "$SMPROGRAMS\ToastDeck.lnk" "$INSTDIR\toastdeck.exe"
 
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "toastdeck"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "ToastDeck"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "NakornCode"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
