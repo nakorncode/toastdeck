@@ -1,6 +1,6 @@
 ---
 id: 03
-status: open
+status: done
 blocked_by: []
 owns: [src/overlay]
 ---
@@ -13,9 +13,9 @@ Spec decision D7 holds.
 
 ## Acceptance
 
-- [ ] The overlay window class has the arrow cursor.
-- [ ] A pure function says that `Hit::ClearAll` and `Hit::Close(_)` want the hand, and `Hit::Card(_)` and `None` the arrow, with a unit test.
-- [ ] `WM_SETCURSOR` over the client area sets the cursor chosen by the last `render`, and `WM_MOUSEMOVE` sets it again after the handler ran.
+- [x] The overlay window class has the arrow cursor.
+- [x] A pure function says that `Hit::ClearAll` and `Hit::Close(_)` want the hand, and `Hit::Card(_)` and `None` the arrow, with a unit test.
+- [x] `WM_SETCURSOR` over the client area sets the cursor chosen by the last `render`, and `WM_MOUSEMOVE` sets it again after the handler ran.
 
 ## Notes
 
@@ -28,3 +28,6 @@ send `WM_SETCURSOR` with `HTCLIENT`, and compare `GetCursor()` with the loaded h
 
 Check: `cargo fmt --all --check`, `cargo clippy --locked --all-targets -- -D warnings`,
 `cargo test --locked`.
+
+Done: fmt, clippy and `cargo test --locked` passed (208 and 2 tests); the ignored desktop test of the
+hand cursor and the four ignored tray tests passed.

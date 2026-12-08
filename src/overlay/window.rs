@@ -42,11 +42,12 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
-    GetSystemMetrics, KillTimer, PostMessageW, PostQuitMessage, RegisterClassExW, SetTimer,
-    ShowWindow, SystemParametersInfoW, TranslateMessage, UpdateLayeredWindow, MA_NOACTIVATE, MSG,
-    SM_CXSCREEN, SM_CYSCREEN, SPI_GETCLIENTAREAANIMATION, SPI_GETWORKAREA, SW_HIDE,
-    SW_SHOWNOACTIVATE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, ULW_ALPHA, WM_APP, WM_DESTROY,
-    WM_DISPLAYCHANGE, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_SETTINGCHANGE, WM_TIMER,
+    GetSystemMetrics, KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassExW,
+    SetCursor, SetTimer, ShowWindow, SystemParametersInfoW, TranslateMessage, UpdateLayeredWindow,
+    HCURSOR, HTCLIENT, IDC_ARROW, IDC_HAND, MA_NOACTIVATE, MSG, SM_CXSCREEN, SM_CYSCREEN,
+    SPI_GETCLIENTAREAANIMATION, SPI_GETWORKAREA, SW_HIDE, SW_SHOWNOACTIVATE,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, ULW_ALPHA, WM_APP, WM_DESTROY, WM_DISPLAYCHANGE,
+    WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_SETCURSOR, WM_SETTINGCHANGE, WM_TIMER,
     WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
@@ -236,6 +237,8 @@ impl Overlay {
     /// Windows turns client-area animations off. A failed draw is skipped and the previous picture
     /// stays.
     pub fn render(&mut self, toasts: &[Toast], hover: Option<Hit>) {
+        // The cursor the next WM_SETCURSOR or WM_MOUSEMOVE sets follows this hover.
+        HAND_WANTED.with(|wanted| wanted.set(wants_hand(hover)));
         let now = Instant::now();
         let ids: Vec<&str> = toasts.iter().map(|toast| toast.id.as_str()).collect();
         self.appear.sync(&ids, now, animations_enabled());
@@ -445,6 +448,29 @@ type Handler = Box<dyn FnMut(UiMessage)>;
 thread_local! {
     /// The handler of this thread's window messages.
     static HANDLER: RefCell<Option<Handler>> = const { RefCell::new(None) };
+    /// Whether the last render wants the hand cursor; otherwise the arrow.
+    static HAND_WANTED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether a pointer over `hover` wants the hand cursor: the "Clear all" button and the close
+/// buttons do. A card body and the empty space keep the arrow.
+fn wants_hand(hover: Option<Hit>) -> bool {
+    matches!(hover, Some(Hit::ClearAll) | Some(Hit::Close(_)))
+}
+
+/// Sets the cursor that the last render wanted, the hand or the arrow. Call it only from the
+/// window procedure.
+fn apply_wanted_cursor() {
+    let name = if HAND_WANTED.with(Cell::get) {
+        IDC_HAND
+    } else {
+        IDC_ARROW
+    };
+    // SAFETY: the name is a system cursor constant; no instance is given and no pointer is kept.
+    if let Ok(cursor) = unsafe { LoadCursorW(None, name) } {
+        // SAFETY: SetCursor takes a cursor handle and changes only the cursor of this thread.
+        unsafe { SetCursor(Some(cursor)) };
+    }
 }
 
 /// Passes a message to the handler on this thread, unless the handler is already running.
@@ -497,10 +523,19 @@ unsafe extern "system" fn window_proc(
         }
         // The overlay must never take focus when the pointer clicks it.
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
+        // Over the client area the overlay chooses the cursor; other hit areas keep the default.
+        WM_SETCURSOR if (lparam.0 & 0xFFFF) as u32 == HTCLIENT => {
+            apply_wanted_cursor();
+            return LRESULT(1);
+        }
         // SAFETY: the arguments are the ones Windows passed to this procedure.
         _ => return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     };
     deliver(message);
+    if msg == WM_MOUSEMOVE {
+        // The handler's render has chosen the cursor for this pointer position, so set it now.
+        apply_wanted_cursor();
+    }
     LRESULT(0)
 }
 
@@ -524,10 +559,15 @@ fn animations_enabled() -> bool {
 fn register_class(instance: HMODULE) {
     static REGISTER: Once = Once::new();
     REGISTER.call_once(|| {
+        // SAFETY: IDC_ARROW is a system cursor named by a constant; no instance is given.
+        // A failed load leaves the class without a cursor, which Windows accepts.
+        let arrow =
+            unsafe { LoadCursorW(None, IDC_ARROW) }.unwrap_or(HCURSOR(std::ptr::null_mut()));
         let class = WNDCLASSEXW {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
             lpfnWndProc: Some(window_proc),
             hInstance: instance.into(),
+            hCursor: arrow,
             lpszClassName: w!("ToastdeckOverlay"),
             ..Default::default()
         };
@@ -1263,7 +1303,7 @@ mod tests {
     use std::rc::Rc;
     use std::time::{Duration, Instant};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowRect, IsWindowVisible, PeekMessageW, PM_REMOVE,
+        GetCursor, GetWindowRect, IsWindowVisible, PeekMessageW, SendMessageW, PM_REMOVE,
     };
 
     /// Packs a signed client point into an `lparam` the way Windows does.
@@ -1324,6 +1364,37 @@ mod tests {
         assert!(is_visible(&overlay));
         overlay.render(&[], None);
         assert!(!is_visible(&overlay));
+    }
+
+    #[test]
+    fn hand_is_wanted_for_the_buttons_only() {
+        assert!(wants_hand(Some(Hit::ClearAll)));
+        assert!(wants_hand(Some(Hit::Close(0))));
+        assert!(wants_hand(Some(Hit::Close(3))));
+        assert!(!wants_hand(Some(Hit::Card(0))));
+        assert!(!wants_hand(None));
+    }
+
+    #[test]
+    #[ignore = "needs a desktop session"]
+    fn setcursor_shows_the_hand_over_a_close_button() {
+        let mut overlay = Overlay::new(Corner::BottomRight).expect("overlay created");
+        overlay.render(&sample_toasts(), Some(Hit::Close(0)));
+        // SAFETY: the handle belongs to the overlay; the message carries plain values and the
+        // window procedure answers it on this thread before the call returns.
+        unsafe {
+            SendMessageW(
+                overlay.hwnd,
+                WM_SETCURSOR,
+                Some(WPARAM(overlay.hwnd.0 as usize)),
+                Some(LPARAM(HTCLIENT as isize)),
+            )
+        };
+        // SAFETY: GetCursor takes no arguments.
+        let current = unsafe { GetCursor() };
+        // SAFETY: IDC_HAND is a system cursor named by a constant; no instance is given.
+        let hand = unsafe { LoadCursorW(None, IDC_HAND) }.expect("hand cursor loaded");
+        assert_eq!(current.0, hand.0);
     }
 
     #[test]
