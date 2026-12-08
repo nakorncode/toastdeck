@@ -1,7 +1,8 @@
 //! The tray window: a message-only window that owns the notification-area icon and its popup menu.
 //!
 //! The window reports each chosen [`TrayCommand`] to the callback given to [`Tray::new`]. It does
-//! not know what the commands do. One tray is supported per thread.
+//! not know what the commands do. While the menu is open, the window also previews a tone when its
+//! highlight rests on that tone for a moment. One tray is supported per thread.
 
 use std::cell::{Cell, RefCell};
 use std::mem::size_of;
@@ -17,17 +18,18 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    GetCursorPos, GetSystemMetrics, LoadIconW, LoadImageW, PostMessageW, RegisterClassExW,
-    RegisterWindowMessageW, SetForegroundWindow, TrackPopupMenu, HICON, HMENU, HWND_MESSAGE,
-    IDI_APPLICATION, IMAGE_ICON, LR_SHARED, MENU_ITEM_FLAGS, MF_CHECKED, MF_GRAYED,
-    MF_MENUBARBREAK, MF_POPUP, MF_SEPARATOR, MF_STRING, SM_CXSMICON, SM_CYSMICON, TPM_NONOTIFY,
+    GetCursorPos, GetSystemMetrics, KillTimer, LoadIconW, LoadImageW, PostMessageW,
+    RegisterClassExW, RegisterWindowMessageW, SetForegroundWindow, SetTimer, TrackPopupMenu, HICON,
+    HMENU, HWND_MESSAGE, IDI_APPLICATION, IMAGE_ICON, LR_SHARED, MENU_ITEM_FLAGS, MF_CHECKED,
+    MF_GRAYED, MF_MENUBARBREAK, MF_POPUP, MF_SEPARATOR, MF_STRING, SM_CXSMICON, SM_CYSMICON,
     TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_STYLE, WM_APP, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY,
-    WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSEXW,
+    WM_LBUTTONUP, WM_MENUSELECT, WM_NULL, WM_RBUTTONUP, WM_TIMER, WNDCLASSEXW,
 };
 
 use super::menu::{self, MenuItem, MenuState, TrayCommand};
 use crate::model::CaptureAccess;
 use crate::settings::Settings;
+use crate::sound::Tone;
 
 /// The class name of the tray window; the end-to-end script finds the window by it.
 pub const TRAY_CLASS: &str = "ToastdeckTray";
@@ -41,12 +43,20 @@ const CALLBACK_MESSAGE: u32 = WM_APP + 1;
 /// The resource id of the icon in this executable.
 const ICON_RESOURCE: usize = 1;
 
+/// The timer that plays the previewed tone once the menu highlight has rested on it.
+const PREVIEW_TIMER: usize = 1;
+
+/// How long the highlight must rest on a tone before the tone plays, in milliseconds.
+const PREVIEW_DELAY_MS: u32 = 200;
+
 /// The callback that receives the commands of this thread's tray.
 type CommandHandler = Box<dyn FnMut(TrayCommand)>;
 
 thread_local! {
     /// The callback of this thread's tray.
     static HANDLER: RefCell<Option<CommandHandler>> = const { RefCell::new(None) };
+    /// The tone the highlight rests on, waiting for the preview timer.
+    static PENDING_PREVIEW: Cell<Option<Tone>> = const { Cell::new(None) };
     /// The state the next menu and the tooltip are built from.
     static STATE: Cell<MenuState> = Cell::new(initial_state());
     /// The message id of `TaskbarCreated`; zero until the tray is created.
@@ -398,11 +408,12 @@ fn show_menu_once(hwnd: HWND) {
     // user clicks elsewhere; a failure only leaves the menu open until the next click.
     let _ = unsafe { SetForegroundWindow(hwnd) };
     // SAFETY: the menu was created above and is destroyed below; TPM_RETURNCMD returns the chosen
-    // identifier instead of posting WM_COMMAND, so nothing is sent to the window twice.
+    // identifier instead of posting WM_COMMAND, so nothing is sent to the window twice. Without
+    // TPM_NONOTIFY the owner receives WM_MENUSELECT for each highlight, which previews a tone.
     let chosen = unsafe {
         TrackPopupMenu(
             menu,
-            TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+            TPM_RETURNCMD | TPM_RIGHTBUTTON,
             cursor.x,
             cursor.y,
             None,
@@ -410,6 +421,10 @@ fn show_menu_once(hwnd: HWND) {
             None,
         )
     };
+    // The menu is closed, so no preview may play after this point.
+    PENDING_PREVIEW.with(|cell| cell.set(None));
+    // SAFETY: the timer belongs to this window; KillTimer fails harmlessly when no timer runs.
+    let _ = unsafe { KillTimer(Some(hwnd), PREVIEW_TIMER) };
     // SAFETY: the menu is destroyed exactly once, here.
     let _ = unsafe { DestroyMenu(menu) };
     // SAFETY: WM_NULL has no effect; posting it makes the menu close properly on the next click.
@@ -418,7 +433,27 @@ fn show_menu_once(hwnd: HWND) {
     dispatch_id(chosen.0 as u32);
 }
 
-/// The window procedure: opens the menu on a tray click and runs commands from it.
+/// The tone a menu highlight rests on, read from the `WM_MENUSELECT` word `wparam`: the low word is
+/// the item identifier and the high word its flags. Returns `None` when the menu closed (flags
+/// `0xFFFF`), when the item opens a submenu, is a separator or is greyed out, and when the item is
+/// not a tone choice.
+fn previewed_tone(wparam: usize) -> Option<Tone> {
+    let id = (wparam & 0xFFFF) as u32;
+    let flags = ((wparam >> 16) & 0xFFFF) as u32;
+    if flags == 0xFFFF {
+        return None;
+    }
+    if flags & (MF_POPUP.0 | MF_SEPARATOR.0 | MF_GRAYED.0) != 0 {
+        return None;
+    }
+    match menu::command_for_id(id)? {
+        TrayCommand::SetTone(tone) => Some(tone),
+        _ => None,
+    }
+}
+
+/// The window procedure: opens the menu on a tray click, previews a tone the highlight rests on and
+/// runs commands from the menu.
 unsafe extern "system" fn tray_proc(
     hwnd: HWND,
     msg: u32,
@@ -444,6 +479,30 @@ unsafe extern "system" fn tray_proc(
     match msg {
         WM_COMMAND => {
             dispatch_id((wparam.0 & 0xFFFF) as u32);
+            LRESULT(0)
+        }
+        WM_MENUSELECT => {
+            match previewed_tone(wparam.0) {
+                Some(tone) => {
+                    PENDING_PREVIEW.with(|cell| cell.set(Some(tone)));
+                    // SAFETY: the window belongs to this tray; SetTimer restarts a timer that runs.
+                    // A failed timer only means no preview plays.
+                    let _ = unsafe { SetTimer(Some(hwnd), PREVIEW_TIMER, PREVIEW_DELAY_MS, None) };
+                }
+                None => {
+                    PENDING_PREVIEW.with(|cell| cell.set(None));
+                    // SAFETY: the timer belongs to this window; KillTimer fails harmlessly when none runs.
+                    let _ = unsafe { KillTimer(Some(hwnd), PREVIEW_TIMER) };
+                }
+            }
+            LRESULT(0)
+        }
+        WM_TIMER if wparam.0 == PREVIEW_TIMER => {
+            // SAFETY: the timer belongs to this window; it runs once per highlight.
+            let _ = unsafe { KillTimer(Some(hwnd), PREVIEW_TIMER) };
+            if let Some(tone) = PENDING_PREVIEW.with(|cell| cell.take()) {
+                crate::sound::play(tone);
+            }
             LRESULT(0)
         }
         WM_DESTROY => LRESULT(0),
@@ -498,6 +557,50 @@ mod tests {
         let text = String::from_utf16(&units[..27]).expect("valid UTF-16");
         assert_eq!(text, "toastdeck - 2 notifications");
         assert!(units[27..].iter().all(|&unit| unit == 0));
+    }
+
+    /// The `wparam` of a `WM_MENUSELECT` for item `id` with `flags` in the high word.
+    fn select(id: u32, flags: u32) -> usize {
+        ((flags as usize) << 16) | id as usize
+    }
+
+    #[test]
+    fn previewed_tone_is_the_tone_under_an_ordinary_highlight() {
+        assert_eq!(
+            previewed_tone(select(menu::ID_TONE_BASE, 0)),
+            Some(Tone::ALL[0])
+        );
+    }
+
+    #[test]
+    fn previewed_tone_ignores_the_checked_flag() {
+        assert_eq!(
+            previewed_tone(select(menu::ID_TONE_BASE, MF_CHECKED.0)),
+            Some(Tone::ALL[0])
+        );
+    }
+
+    #[test]
+    fn previewed_tone_is_none_when_the_menu_closed() {
+        assert_eq!(previewed_tone(select(menu::ID_TONE_BASE, 0xFFFF)), None);
+    }
+
+    #[test]
+    fn previewed_tone_is_none_for_a_popup_item() {
+        assert_eq!(previewed_tone(select(menu::ID_TONE_BASE, MF_POPUP.0)), None);
+    }
+
+    #[test]
+    fn previewed_tone_is_none_for_a_greyed_item() {
+        assert_eq!(
+            previewed_tone(select(menu::ID_TONE_BASE, MF_GRAYED.0)),
+            None
+        );
+    }
+
+    #[test]
+    fn previewed_tone_is_none_for_a_non_tone_id() {
+        assert_eq!(previewed_tone(select(menu::ID_CLEAR_ALL, 0)), None);
     }
 
     #[test]
