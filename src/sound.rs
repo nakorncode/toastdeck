@@ -51,14 +51,12 @@ tones! {
     Adara => "adara",
     Altair => "altair",
     Alya => "alya",
-    Antares => "antares",
     Antimony => "antimony",
     Arcturus => "arcturus",
     Argon => "argon",
     Ariel => "ariel",
     Bellatrix => "bellatrix",
     Beryllium => "beryllium",
-    Betelgeuse => "betelgeuse",
     Capella => "capella",
     Carme => "carme",
     Ceres => "ceres",
@@ -75,7 +73,6 @@ tones! {
     Io => "io",
     Iridium => "iridium",
     Krypton => "krypton",
-    Lalande => "lalande",
     Mira => "mira",
     Palladium => "palladium",
     Polaris => "polaris",
@@ -87,12 +84,10 @@ tones! {
     Rubidium => "rubidium",
     Salacia => "salacia",
     Selenium => "selenium",
-    Shaula => "shaula",
     Spica => "spica",
     Strontium => "strontium",
     Syrma => "syrma",
     Talitha => "talitha",
-    Tejat => "tejat",
     Tethys => "tethys",
     Thallium => "thallium",
     Titan => "titan",
@@ -109,9 +104,26 @@ impl Default for Tone {
     }
 }
 
+/// Names that Android ships with the same audio as another tone, each with the tone kept for it.
+/// A setting saved with such a name still gets the same sound.
+const SAME_AUDIO: [(&str, Tone); 5] = [
+    ("antares", Tone::Acrux),
+    ("betelgeuse", Tone::Bellatrix),
+    ("lalande", Tone::Cobalt),
+    ("shaula", Tone::Io),
+    ("tejat", Tone::Deneb),
+];
+
 impl Tone {
-    /// Parses a tone name, ignoring ASCII case. Returns `None` for any other text.
+    /// Parses a tone name or a name in [`SAME_AUDIO`], ignoring ASCII case. Returns `None` for any
+    /// other text.
     pub fn parse(text: &str) -> Option<Tone> {
+        if let Some((_, tone)) = SAME_AUDIO
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(text))
+        {
+            return Some(*tone);
+        }
         Tone::ALL
             .into_iter()
             .find(|tone| tone.name().eq_ignore_ascii_case(text))
@@ -173,8 +185,30 @@ mod tests {
 
     #[test]
     fn all_tones_are_listed_alphabetically() {
-        assert_eq!(Tone::ALL.len(), 53);
+        assert_eq!(Tone::ALL.len(), 48);
         assert!(Tone::ALL.windows(2).all(|p| p[0].name() < p[1].name()));
+    }
+
+    #[test]
+    fn a_dropped_name_gives_the_tone_with_the_same_audio() {
+        for (name, tone) in SAME_AUDIO {
+            assert_eq!(Tone::parse(name), Some(tone));
+            assert!(Tone::ALL.iter().all(|kept| kept.name() != name));
+        }
+    }
+
+    #[test]
+    fn no_two_tones_share_audio() {
+        for (index, tone) in Tone::ALL.iter().enumerate() {
+            for other in &Tone::ALL[index + 1..] {
+                assert!(
+                    tone.bytes() != other.bytes(),
+                    "{} and {} are the same sound",
+                    tone.name(),
+                    other.name()
+                );
+            }
+        }
     }
 
     #[test]

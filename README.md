@@ -3,7 +3,7 @@
 Windows shows a toast notification for a few seconds and then it is gone, one at a time. If you were away from your PC, you cannot tell what happened. toastdeck keeps your notifications on screen as a stack of cards until you dismiss them, so you come back to everything you missed.
 
 - Cards stay until you dismiss them, or for a time you choose.
-- Light and dark themes, a screen corner of your choice and a chime from 53 Android notification tones.
+- Light and dark themes, a screen corner of your choice and a chime from 48 Android notification tones.
 - A tray icon for everything else. No account, and no network code.
 
 ## Status
@@ -60,7 +60,7 @@ Each choice takes effect at once and is saved at once.
 | `Start with Windows` | Starts toastdeck when you sign in | Off |
 | `High priority` | Raises the priority of the toastdeck process. Available while `Start with Windows` is on | Off |
 | `Play sound` | Plays a chime when a new card arrives | On |
-| `Sound tone` | Chooses the chime from 53 Android notification tones. Choosing one plays it | Argon |
+| `Sound tone` | Chooses the chime from 48 Android notification tones. Choosing one plays it | Argon |
 | `Card duration` | 10 seconds, 30 seconds, 1 minute, 5 minutes, or until dismissed | Until dismissed |
 | `Screen corner` | Where the cards stack | Bottom right |
 | `Theme` | `System` follows the Windows app theme; `Light` and `Dark` stay as chosen | System |

@@ -346,8 +346,8 @@ fn corner_items(current: Corner) -> Vec<MenuItem> {
 }
 
 /// Number of tones in each column of the tone list; a column break comes before the tones at
-/// indexes 18 and 36.
-const TONES_PER_COLUMN: usize = 18;
+/// indexes 16 and 32.
+const TONES_PER_COLUMN: usize = 16;
 
 /// One radio item per sound tone, in [`Tone::ALL`] order; `current` is selected. Column breaks
 /// split the list into columns as described at [`TONES_PER_COLUMN`].
@@ -596,16 +596,16 @@ mod tests {
             .filter(|(_, item)| **item == MenuItem::ColumnBreak)
             .map(|(index, _)| index)
             .collect();
-        // Each break sits in front of the radio at index 18 and index 36 of the tone list.
-        assert_eq!(breaks, [18, 37]);
+        // Each break sits in front of the radio at index 16 and index 32 of the tone list.
+        assert_eq!(breaks, [16, 33]);
         assert_eq!(tones.len(), Tone::ALL.len() + 2);
         assert!(matches!(
-            tones[19],
-            MenuItem::Radio { id, .. } if id == ID_TONE_BASE + 18
+            tones[17],
+            MenuItem::Radio { id, .. } if id == ID_TONE_BASE + 16
         ));
         assert!(matches!(
-            tones[38],
-            MenuItem::Radio { id, .. } if id == ID_TONE_BASE + 36
+            tones[34],
+            MenuItem::Radio { id, .. } if id == ID_TONE_BASE + 32
         ));
     }
 
@@ -902,8 +902,8 @@ mod tests {
         for menu in [state(CaptureAccess::Denied, 0), with_settings(settings)] {
             let mut ids = Vec::new();
             collect_ids(&menu_items(menu), &mut ids);
-            // Retry, clear all, test, quit, three checks, five durations, four corners, 53 tones and three themes.
-            assert_eq!(ids.len(), 72);
+            // Retry, clear all, test, quit, three checks, five durations, four corners, 48 tones and three themes.
+            assert_eq!(ids.len(), 67);
             let mut unique = ids.clone();
             unique.sort_unstable();
             unique.dedup();
