@@ -347,14 +347,14 @@ fn corner_items(current: Corner) -> Vec<MenuItem> {
 
 /// Number of tones in each column of the tone list; a column break comes before the tones at
 /// indexes 18 and 36.
-const TONE_COLUMN_START: usize = 18;
+const TONES_PER_COLUMN: usize = 18;
 
 /// One radio item per sound tone, in [`Tone::ALL`] order; `current` is selected. Column breaks
-/// split the list into columns as described at [`TONE_COLUMN_START`].
+/// split the list into columns as described at [`TONES_PER_COLUMN`].
 fn tone_items(current: Tone) -> Vec<MenuItem> {
     let mut items = Vec::with_capacity(Tone::ALL.len() + 2);
     for (index, tone) in Tone::ALL.iter().enumerate() {
-        if index == TONE_COLUMN_START || index == 2 * TONE_COLUMN_START {
+        if index == TONES_PER_COLUMN || index == 2 * TONES_PER_COLUMN {
             items.push(MenuItem::ColumnBreak);
         }
         items.push(MenuItem::Radio {
