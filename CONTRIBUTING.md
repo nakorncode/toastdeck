@@ -19,6 +19,7 @@ The program is `target/release/toastdeck.exe`. Run what CI runs before a pull re
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
+node --test scripts/make-ico.test.mjs
 ```
 
 Some tests write values under their own temporary registry keys in `HKCU\Software` and remove them. They never touch the `Run` key.

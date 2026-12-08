@@ -42,6 +42,7 @@ Run these before a change is called done; CI runs them too:
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
+node --test scripts/make-ico.test.mjs
 ```
 
 A change to the tray, the overlay, capture or the installer also runs the matching script in
