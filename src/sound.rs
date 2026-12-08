@@ -3,88 +3,118 @@
 use windows::core::PCWSTR;
 use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
 
-/// One of the eight notification tones bundled with toastdeck.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Tone {
-    /// The `acrux` tone.
-    Acrux,
-    /// The `adara` tone.
-    Adara,
-    /// The `altair` tone.
-    Altair,
-    /// The `alya` tone.
-    Alya,
-    /// The `antares` tone.
-    Antares,
-    /// The `argon` tone, used when no other tone is chosen.
-    #[default]
-    Argon,
-    /// The `capella` tone.
-    Capella,
-    /// The `vega` tone.
-    Vega,
+/// Declares [`Tone`] from `Variant => "name"` pairs: the variant is the label shown to the user,
+/// the name is stored in settings and picks the embedded file.
+macro_rules! tones {
+    ($($variant:ident => $name:literal,)+) => {
+        /// One of the notification tones bundled with toastdeck.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum Tone {
+            $(
+                #[doc = concat!("The `", $name, "` tone.")]
+                $variant,
+            )+
+        }
+
+        impl Tone {
+            /// Every tone, in the order used by menus and settings.
+            pub const ALL: [Tone; [$($name),+].len()] = [$(Tone::$variant),+];
+
+            /// Returns the lowercase name of the tone, as stored in settings.
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Tone::$variant => $name,)+
+                }
+            }
+
+            /// Returns the label of the tone, as shown to the user.
+            pub fn label(self) -> &'static str {
+                match self {
+                    $(Tone::$variant => stringify!($variant),)+
+                }
+            }
+
+            /// Returns the bytes of the tone's WAV file, embedded in the program.
+            pub fn bytes(self) -> &'static [u8] {
+                match self {
+                    $(Tone::$variant => {
+                        include_bytes!(concat!("../assets/sounds/wav/aosp-", $name, ".wav"))
+                    })+
+                }
+            }
+        }
+    };
+}
+
+tones! {
+    Acrux => "acrux",
+    Adara => "adara",
+    Altair => "altair",
+    Alya => "alya",
+    Antares => "antares",
+    Antimony => "antimony",
+    Arcturus => "arcturus",
+    Argon => "argon",
+    Ariel => "ariel",
+    Bellatrix => "bellatrix",
+    Beryllium => "beryllium",
+    Betelgeuse => "betelgeuse",
+    Capella => "capella",
+    Carme => "carme",
+    Ceres => "ceres",
+    CetiAlpha => "cetialpha",
+    Cobalt => "cobalt",
+    Deneb => "deneb",
+    Elara => "elara",
+    Europa => "europa",
+    Fluorine => "fluorine",
+    Gallium => "gallium",
+    Helium => "helium",
+    Hojus => "hojus",
+    Iapetus => "iapetus",
+    Io => "io",
+    Iridium => "iridium",
+    Krypton => "krypton",
+    Lalande => "lalande",
+    Mira => "mira",
+    Palladium => "palladium",
+    Polaris => "polaris",
+    Pollux => "pollux",
+    Procyon => "procyon",
+    Proxima => "proxima",
+    Radon => "radon",
+    Rhea => "rhea",
+    Rubidium => "rubidium",
+    Salacia => "salacia",
+    Selenium => "selenium",
+    Shaula => "shaula",
+    Spica => "spica",
+    Strontium => "strontium",
+    Syrma => "syrma",
+    Talitha => "talitha",
+    Tejat => "tejat",
+    Tethys => "tethys",
+    Thallium => "thallium",
+    Titan => "titan",
+    Upsilon => "upsilon",
+    Vega => "vega",
+    Xenon => "xenon",
+    Zirconium => "zirconium",
+}
+
+impl Default for Tone {
+    /// Argon is used when no other tone is chosen.
+    fn default() -> Tone {
+        Tone::Argon
+    }
 }
 
 impl Tone {
-    /// Every tone, in the order used by menus and settings.
-    pub const ALL: [Tone; 8] = [
-        Tone::Acrux,
-        Tone::Adara,
-        Tone::Altair,
-        Tone::Alya,
-        Tone::Antares,
-        Tone::Argon,
-        Tone::Capella,
-        Tone::Vega,
-    ];
-
-    /// Returns the lowercase name of the tone, as stored in settings.
-    pub fn name(self) -> &'static str {
-        match self {
-            Tone::Acrux => "acrux",
-            Tone::Adara => "adara",
-            Tone::Altair => "altair",
-            Tone::Alya => "alya",
-            Tone::Antares => "antares",
-            Tone::Argon => "argon",
-            Tone::Capella => "capella",
-            Tone::Vega => "vega",
-        }
-    }
-
     /// Parses a tone name, ignoring ASCII case. Returns `None` for any other text.
     pub fn parse(text: &str) -> Option<Tone> {
         Tone::ALL
             .into_iter()
             .find(|tone| tone.name().eq_ignore_ascii_case(text))
-    }
-
-    /// Returns the capitalised label of the tone, as shown to the user.
-    pub fn label(self) -> &'static str {
-        match self {
-            Tone::Acrux => "Acrux",
-            Tone::Adara => "Adara",
-            Tone::Altair => "Altair",
-            Tone::Alya => "Alya",
-            Tone::Antares => "Antares",
-            Tone::Argon => "Argon",
-            Tone::Capella => "Capella",
-            Tone::Vega => "Vega",
-        }
-    }
-
-    /// Returns the bytes of the tone's WAV file, embedded in the program.
-    pub fn bytes(self) -> &'static [u8] {
-        match self {
-            Tone::Acrux => include_bytes!("../assets/sounds/wav/aosp-acrux.wav"),
-            Tone::Adara => include_bytes!("../assets/sounds/wav/aosp-adara.wav"),
-            Tone::Altair => include_bytes!("../assets/sounds/wav/aosp-altair.wav"),
-            Tone::Alya => include_bytes!("../assets/sounds/wav/aosp-alya.wav"),
-            Tone::Antares => include_bytes!("../assets/sounds/wav/aosp-antares.wav"),
-            Tone::Argon => include_bytes!("../assets/sounds/wav/aosp-argon.wav"),
-            Tone::Capella => include_bytes!("../assets/sounds/wav/aosp-capella.wav"),
-            Tone::Vega => include_bytes!("../assets/sounds/wav/aosp-vega.wav"),
-        }
     }
 }
 
@@ -131,13 +161,10 @@ mod tests {
 
     #[test]
     fn names_round_trip_through_parse() {
-        let expected = [
-            "acrux", "adara", "altair", "alya", "antares", "argon", "capella", "vega",
-        ];
-        for (tone, name) in Tone::ALL.iter().zip(expected) {
-            assert_eq!(tone.name(), name);
-            assert_eq!(Tone::parse(name), Some(*tone));
-            assert_eq!(Tone::parse(&name.to_uppercase()), Some(*tone));
+        for tone in Tone::ALL {
+            let name = tone.name();
+            assert_eq!(Tone::parse(name), Some(tone));
+            assert_eq!(Tone::parse(&name.to_uppercase()), Some(tone));
         }
         assert_eq!(Tone::parse("Argon "), None);
         assert_eq!(Tone::parse("bell"), None);
@@ -145,13 +172,16 @@ mod tests {
     }
 
     #[test]
-    fn labels_are_capitalised_names() {
+    fn all_tones_are_listed_alphabetically() {
+        assert_eq!(Tone::ALL.len(), 53);
+        assert!(Tone::ALL.windows(2).all(|p| p[0].name() < p[1].name()));
+    }
+
+    #[test]
+    fn labels_are_the_names_with_capitals() {
         for tone in Tone::ALL {
-            let name = tone.name();
-            let mut chars = name.chars();
-            let first = chars.next().map(|c| c.to_ascii_uppercase());
-            let label: String = first.into_iter().chain(chars).collect();
-            assert_eq!(tone.label(), label);
+            assert!(tone.label().starts_with(|c: char| c.is_ascii_uppercase()));
+            assert!(tone.label().eq_ignore_ascii_case(tone.name()));
         }
     }
 

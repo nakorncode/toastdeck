@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: []
 owns: [src/sound.rs, assets/sounds/wav, src/tray, src/app.rs, scripts/e2e-settings.ps1, README.md]
 ---
@@ -13,12 +13,12 @@ Spec decisions D2 to D6, D8 and D9 hold.
 
 ## Acceptance
 
-- [ ] `Tone::ALL` holds 53 tones in alphabetical order; Argon is the default.
-- [ ] `MenuItem::Check` has `enabled`; `MenuItem::ColumnBreak` and `MenuItem::Info` exist and are appended to the native menu.
-- [ ] Top menu: Retry, Clear all, Send test notification (id 1007), Settings, About, separator, Quit.
-- [ ] Settings: Start with Windows, High priority, separator, Play sound, Sound tone, separator, Card duration, Screen corner, Theme.
-- [ ] `ToggleHighPriority` changes nothing while start with Windows is off; priority is applied from both settings at start and after either changes.
-- [ ] The README names the new menu entries and tones.
+- [x] `Tone::ALL` holds 53 tones in alphabetical order; Argon is the default.
+- [x] `MenuItem::Check` has `enabled`; `MenuItem::ColumnBreak` and `MenuItem::Info` exist and are appended to the native menu.
+- [x] Top menu: Retry, Clear all, Send test notification (id 1007), Settings, About, separator, Quit.
+- [x] Settings: Start with Windows, High priority, separator, Play sound, Sound tone, separator, Card duration, Screen corner, Theme.
+- [x] `ToggleHighPriority` changes nothing while start with Windows is off; priority is applied from both settings at start and after either changes.
+- [x] The README names the new menu entries and tones.
 
 ## Notes
 
@@ -43,3 +43,7 @@ Part 2, menu and app:
 
 Check: `cargo fmt --all --check`, `cargo clippy --locked --all-targets -- -D warnings`,
 `cargo test --locked`.
+
+Done: fmt, clippy and `cargo test --locked` passed (207 and 2 tests, 13 desktop tests ignored). On the
+desktop, a `--demo` instance sent the test notification and the listener read it, High priority with
+start off left the priority Normal, and choosing tone id 1352 produced sound.

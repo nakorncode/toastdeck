@@ -25,6 +25,12 @@ use crate::theme::{self, ThemeChoice};
 use crate::tray::menu::{MenuState, TrayCommand};
 use crate::tray::window::Tray;
 
+/// Title of the test notification sent from the tray menu.
+const TEST_TITLE: &str = "Test notification";
+
+/// Body of the test notification sent from the tray menu.
+const TEST_BODY: &str = "If you can read this on a toastdeck card, notifications are working.";
+
 /// Longest application id accepted, in bytes (ids are ASCII, so bytes are characters).
 const MAX_APP_ID_LEN: usize = 256;
 
@@ -81,7 +87,11 @@ pub fn apply_setting(settings: &mut Settings, command: TrayCommand) -> Change {
             settings.start_with_windows = !settings.start_with_windows;
             Change::StartWithWindows(settings.start_with_windows)
         }
+        // High priority needs start with Windows, so the choice is ignored while that is off.
         TrayCommand::ToggleHighPriority => {
+            if !settings.start_with_windows {
+                return Change::None;
+            }
             settings.high_priority = !settings.high_priority;
             Change::HighPriority(settings.high_priority)
         }
@@ -118,8 +128,16 @@ pub fn apply_setting(settings: &mut Settings, command: TrayCommand) -> Change {
                 Change::Theme(theme)
             }
         }
-        TrayCommand::RetryAccess | TrayCommand::ClearAll | TrayCommand::Quit => Change::None,
+        TrayCommand::RetryAccess
+        | TrayCommand::ClearAll
+        | TrayCommand::SendTest
+        | TrayCommand::Quit => Change::None,
     }
+}
+
+/// Whether high priority is in effect: it only applies together with start with Windows.
+pub fn high_priority_in_effect(settings: &Settings) -> bool {
+    settings.start_with_windows && settings.high_priority
 }
 
 /// Whether a drained event should make a new card chime.
@@ -366,6 +384,8 @@ pub enum Outcome {
     Quit,
     /// A settings command, to be applied with [`apply_setting`]; the deck is not touched.
     Setting(TrayCommand),
+    /// A test notification should be sent from the tray icon.
+    SendTest,
 }
 
 /// Applies a tray command to the deck and returns what else it asks for.
@@ -373,6 +393,7 @@ pub fn apply_command(deck: &mut Deck, command: TrayCommand) -> Outcome {
     match command {
         TrayCommand::ClearAll => Outcome::Changed(deck.dismiss_all() > 0),
         TrayCommand::RetryAccess => Outcome::RetryAccess,
+        TrayCommand::SendTest => Outcome::SendTest,
         TrayCommand::Quit => Outcome::Quit,
         TrayCommand::ToggleStartWithWindows
         | TrayCommand::ToggleHighPriority
@@ -432,7 +453,7 @@ pub fn run(corner: Option<Corner>, demo: bool) -> i32 {
     let loaded = settings::load();
     // The flag is for this run only and is not saved; the saved corner is the default.
     let start_corner = corner.unwrap_or(loaded.corner);
-    autostart::apply_priority(loaded.high_priority);
+    autostart::apply_priority(high_priority_in_effect(&loaded));
     if refreshes_autostart(&loaded, demo) {
         // Refreshes the Run value, in case the program moved since it was written.
         if let Err(error) = autostart::set_enabled(true) {
@@ -541,6 +562,15 @@ fn handle_command(app: &mut App, command: TrayCommand, capture: &Capture) {
         Outcome::RetryAccess => capture.retry(),
         Outcome::Quit => window::quit(),
         Outcome::Setting(command) => apply_settings_command(app, command),
+        Outcome::SendTest => {
+            let sent = app
+                .tray
+                .as_ref()
+                .is_some_and(|tray| tray.show_notification(TEST_TITLE, TEST_BODY));
+            if !sent {
+                report("could not send the test notification");
+            }
+        }
     }
 }
 
@@ -558,8 +588,11 @@ fn apply_settings_command(app: &mut App, command: TrayCommand) {
                 app.settings.start_with_windows = !on;
                 report(&format!("could not change start with Windows: {error}"));
             }
+            autostart::apply_priority(high_priority_in_effect(&app.settings));
         }
-        Change::HighPriority(on) => autostart::apply_priority(on),
+        Change::HighPriority(_) => {
+            autostart::apply_priority(high_priority_in_effect(&app.settings));
+        }
         Change::Sound(_) => {}
         Change::Tone(tone) => sound::play(tone),
         Change::Theme(_) => {
@@ -1045,7 +1078,10 @@ mod tests {
 
     #[test]
     fn toggle_high_priority_flips_and_reports() {
-        let mut settings = Settings::default();
+        let mut settings = Settings {
+            start_with_windows: true,
+            ..Settings::default()
+        };
         assert_eq!(
             apply_setting(&mut settings, TrayCommand::ToggleHighPriority),
             Change::HighPriority(true)
@@ -1056,6 +1092,53 @@ mod tests {
             Change::HighPriority(false)
         );
         assert!(!settings.high_priority);
+    }
+
+    #[test]
+    fn toggle_high_priority_is_ignored_without_start_with_windows() {
+        for high in [false, true] {
+            let mut settings = Settings {
+                start_with_windows: false,
+                high_priority: high,
+                ..Settings::default()
+            };
+            assert_eq!(
+                apply_setting(&mut settings, TrayCommand::ToggleHighPriority),
+                Change::None
+            );
+            assert_eq!(settings.high_priority, high);
+            assert!(!settings.start_with_windows);
+        }
+    }
+
+    #[test]
+    fn high_priority_is_in_effect_only_with_start_with_windows() {
+        for (start, high, expected) in [
+            (false, false, false),
+            (false, true, false),
+            (true, false, false),
+            (true, true, true),
+        ] {
+            let settings = Settings {
+                start_with_windows: start,
+                high_priority: high,
+                ..Settings::default()
+            };
+            assert_eq!(
+                high_priority_in_effect(&settings),
+                expected,
+                "start {start}, high {high}"
+            );
+        }
+    }
+
+    #[test]
+    fn send_test_command_asks_for_a_notification() {
+        let mut deck = Deck::new();
+        assert_eq!(
+            apply_command(&mut deck, TrayCommand::SendTest),
+            Outcome::SendTest
+        );
     }
 
     #[test]
@@ -1163,6 +1246,7 @@ mod tests {
         for command in [
             TrayCommand::RetryAccess,
             TrayCommand::ClearAll,
+            TrayCommand::SendTest,
             TrayCommand::Quit,
         ] {
             assert_eq!(apply_setting(&mut settings, command), Change::None);

@@ -11,17 +11,18 @@ use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HMODULE, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
-    Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
-    NIM_SETVERSION, NOTIFYICONDATAW, NOTIFYICON_VERSION_4, NOTIFY_ICON_DATA_FLAGS,
+    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIIF_NOSOUND, NIM_ADD,
+    NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NOTIFYICONDATAW, NOTIFYICON_VERSION_4,
+    NOTIFY_ICON_DATA_FLAGS,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
     GetCursorPos, GetSystemMetrics, LoadIconW, LoadImageW, PostMessageW, RegisterClassExW,
     RegisterWindowMessageW, SetForegroundWindow, TrackPopupMenu, HICON, HMENU, HWND_MESSAGE,
-    IDI_APPLICATION, IMAGE_ICON, LR_SHARED, MF_CHECKED, MF_GRAYED, MF_POPUP, MF_SEPARATOR,
-    MF_STRING, SM_CXSMICON, SM_CYSMICON, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
-    WINDOW_STYLE, WM_APP, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONUP, WM_NULL,
-    WM_RBUTTONUP, WNDCLASSEXW,
+    IDI_APPLICATION, IMAGE_ICON, LR_SHARED, MENU_ITEM_FLAGS, MF_CHECKED, MF_GRAYED,
+    MF_MENUBARBREAK, MF_POPUP, MF_SEPARATOR, MF_STRING, SM_CXSMICON, SM_CYSMICON, TPM_NONOTIFY,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_STYLE, WM_APP, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY,
+    WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSEXW,
 };
 
 use super::menu::{self, MenuItem, MenuState, TrayCommand};
@@ -110,6 +111,24 @@ impl Tray {
         }
     }
 
+    /// Shows a balloon notification with `title` and `body` on the icon of this tray, without a
+    /// sound. Returns true when the shell accepted the request.
+    pub fn show_notification(&self, title: &str, body: &str) -> bool {
+        let data = NOTIFYICONDATAW {
+            cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: self.hwnd,
+            uID: ICON_ID,
+            uFlags: NIF_INFO,
+            szInfoTitle: info_units::<64>(title),
+            szInfo: info_units::<256>(body),
+            dwInfoFlags: NIIF_INFO | NIIF_NOSOUND,
+            ..Default::default()
+        };
+        // SAFETY: the data is a local struct that lives for the call; NIM_MODIFY only changes the
+        // notification of the icon this tray owns, and a refused request is reported by the result.
+        unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) }.as_bool()
+    }
+
     /// The window handle as a plain number, for tests and scripts.
     pub fn hwnd_value(&self) -> isize {
         self.hwnd.0 as isize
@@ -142,6 +161,16 @@ pub fn tip_units(text: &str) -> [u16; 128] {
     let mut units = [0u16; 128];
     // The last slot stays zero, so the tooltip is always terminated.
     for (slot, unit) in units.iter_mut().take(127).zip(text.encode_utf16()) {
+        *slot = unit;
+    }
+    units
+}
+
+/// The text as UTF-16 units of a fixed buffer of `N` units, NUL-terminated and cut before the last
+/// slot, so the buffer is always terminated.
+fn info_units<const N: usize>(text: &str) -> [u16; N] {
+    let mut units = [0u16; N];
+    for (slot, unit) in units.iter_mut().take(N - 1).zip(text.encode_utf16()) {
         *slot = unit;
     }
     units
@@ -250,7 +279,14 @@ fn show_menu(hwnd: HWND) {
 /// Appends `items` to `menu`. Each submenu is built recursively and owned by its parent menu, so
 /// destroying the top menu releases it too; a submenu that cannot be appended is destroyed here.
 fn append_items(menu: HMENU, items: &[MenuItem]) {
+    // Set by a ColumnBreak; the item appended next gets MF_MENUBARBREAK and is then cleared.
+    let mut column_break = false;
     for item in items {
+        let column = if std::mem::take(&mut column_break) {
+            MF_MENUBARBREAK
+        } else {
+            MENU_ITEM_FLAGS(0)
+        };
         match item {
             MenuItem::Command { id, label, enabled } => {
                 let flags = if *enabled {
@@ -260,17 +296,31 @@ fn append_items(menu: HMENU, items: &[MenuItem]) {
                 };
                 let text = wide_nul(label);
                 // SAFETY: the label buffer is NUL-terminated and lives for the call.
-                let _ = unsafe { AppendMenuW(menu, flags, *id as usize, PCWSTR(text.as_ptr())) };
+                let _ = unsafe {
+                    AppendMenuW(menu, flags | column, *id as usize, PCWSTR(text.as_ptr()))
+                };
             }
-            MenuItem::Check { id, label, checked } => {
-                let flags = if *checked {
+            MenuItem::Check {
+                id,
+                label,
+                checked,
+                enabled,
+            } => {
+                let checked_flags = if *checked {
                     MF_STRING | MF_CHECKED
                 } else {
                     MF_STRING
                 };
+                let flags = if *enabled {
+                    checked_flags
+                } else {
+                    checked_flags | MF_GRAYED
+                };
                 let text = wide_nul(label);
                 // SAFETY: the label buffer is NUL-terminated and lives for the call.
-                let _ = unsafe { AppendMenuW(menu, flags, *id as usize, PCWSTR(text.as_ptr())) };
+                let _ = unsafe {
+                    AppendMenuW(menu, flags | column, *id as usize, PCWSTR(text.as_ptr()))
+                };
             }
             MenuItem::Radio {
                 id,
@@ -284,7 +334,9 @@ fn append_items(menu: HMENU, items: &[MenuItem]) {
                 };
                 let text = wide_nul(label);
                 // SAFETY: the label buffer is NUL-terminated and lives for the call.
-                let _ = unsafe { AppendMenuW(menu, flags, *id as usize, PCWSTR(text.as_ptr())) };
+                let _ = unsafe {
+                    AppendMenuW(menu, flags | column, *id as usize, PCWSTR(text.as_ptr()))
+                };
             }
             MenuItem::Submenu { label, items } => {
                 // SAFETY: CreatePopupMenu takes no pointers; the handle is owned by `menu` once appended.
@@ -296,7 +348,12 @@ fn append_items(menu: HMENU, items: &[MenuItem]) {
                 // SAFETY: the label buffer is NUL-terminated and lives for the call; on failure the
                 // submenu is not owned by `menu`, so it is destroyed here.
                 let appended = unsafe {
-                    AppendMenuW(menu, MF_POPUP, submenu.0 as usize, PCWSTR(text.as_ptr()))
+                    AppendMenuW(
+                        menu,
+                        MF_POPUP | column,
+                        submenu.0 as usize,
+                        PCWSTR(text.as_ptr()),
+                    )
                 };
                 if appended.is_err() {
                     // SAFETY: the submenu was created above and is not attached to any menu.
@@ -305,8 +362,22 @@ fn append_items(menu: HMENU, items: &[MenuItem]) {
             }
             MenuItem::Separator => {
                 // SAFETY: a separator takes no text, so the null pointer is never read.
-                let _ = unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()) };
+                let _ = unsafe { AppendMenuW(menu, MF_SEPARATOR | column, 0, PCWSTR::null()) };
             }
+            MenuItem::Info { label } => {
+                let text = wide_nul(label);
+                // SAFETY: the label buffer is NUL-terminated and lives for the call; id 0 is never
+                // sent because the item is greyed out.
+                let _ = unsafe {
+                    AppendMenuW(
+                        menu,
+                        MF_STRING | MF_GRAYED | column,
+                        0,
+                        PCWSTR(text.as_ptr()),
+                    )
+                };
+            }
+            MenuItem::ColumnBreak => column_break = true,
         }
     }
 }

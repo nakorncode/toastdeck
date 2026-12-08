@@ -24,9 +24,9 @@ $IdSound = 1006
 $IdDurationTenSeconds = 1100
 $IdCornerBase = 1200
 $IdCornerTopLeft = $IdCornerBase + 0
-# Tone ids start at 1300 in Tone::ALL order; Capella is the seventh tone (index 6).
+# Tone ids start at 1300 in Tone::ALL order; Capella is the thirteenth tone (index 12).
 $IdToneBase = 1300
-$IdToneCapella = $IdToneBase + 6
+$IdToneCapella = $IdToneBase + 12
 
 # The window keeps a 16 DIP margin from the work-area edge; allow a few pixels of slack on top
 # of it for rounding at fractional DPI scales (the same rule as e2e-overlay.ps1).

@@ -14,6 +14,8 @@ pub const ID_RETRY: u32 = 1001;
 pub const ID_CLEAR_ALL: u32 = 1002;
 /// Identifier of the `Quit` menu item.
 pub const ID_QUIT: u32 = 1003;
+/// Identifier of the `Send test notification` menu item.
+pub const ID_TEST: u32 = 1007;
 /// Identifier of the `Start with Windows` check item.
 pub const ID_START_WITH_WINDOWS: u32 = 1004;
 /// Identifier of the `High priority` check item.
@@ -39,6 +41,8 @@ pub enum TrayCommand {
     RetryAccess,
     /// Remove every card from the deck.
     ClearAll,
+    /// Show a test notification from the tray icon.
+    SendTest,
     /// End the application.
     Quit,
     /// Turn the start-with-Windows setting on or off.
@@ -62,6 +66,7 @@ pub fn command_for_id(id: u32) -> Option<TrayCommand> {
     match id {
         ID_RETRY => Some(TrayCommand::RetryAccess),
         ID_CLEAR_ALL => Some(TrayCommand::ClearAll),
+        ID_TEST => Some(TrayCommand::SendTest),
         ID_QUIT => Some(TrayCommand::Quit),
         ID_START_WITH_WINDOWS => Some(TrayCommand::ToggleStartWithWindows),
         ID_HIGH_PRIORITY => Some(TrayCommand::ToggleHighPriority),
@@ -103,6 +108,7 @@ pub fn id_for_command(command: TrayCommand) -> u32 {
     match command {
         TrayCommand::RetryAccess => ID_RETRY,
         TrayCommand::ClearAll => ID_CLEAR_ALL,
+        TrayCommand::SendTest => ID_TEST,
         TrayCommand::Quit => ID_QUIT,
         TrayCommand::ToggleStartWithWindows => ID_START_WITH_WINDOWS,
         TrayCommand::ToggleHighPriority => ID_HIGH_PRIORITY,
@@ -161,7 +167,7 @@ pub enum MenuItem {
         /// Whether the item can be chosen.
         enabled: bool,
     },
-    /// A clickable item with a check mark when `checked`.
+    /// A clickable item with a check mark when `checked`; greyed out when not `enabled`.
     Check {
         /// Menu identifier sent back as `WM_COMMAND`.
         id: u32,
@@ -169,6 +175,8 @@ pub enum MenuItem {
         label: &'static str,
         /// Whether the check mark is shown.
         checked: bool,
+        /// Whether the item can be chosen.
+        enabled: bool,
     },
     /// A clickable choice that is marked when `selected`.
     Radio {
@@ -188,6 +196,13 @@ pub enum MenuItem {
     },
     /// A horizontal line between groups of items.
     Separator,
+    /// Starts a new column; the item after it is placed at the top of that column.
+    ColumnBreak,
+    /// A line of text that cannot be chosen.
+    Info {
+        /// Text shown to the user.
+        label: &'static str,
+    },
 }
 
 /// Returns the menu items for `state`, in display order.
@@ -203,9 +218,18 @@ pub fn menu_items(state: MenuState) -> Vec<MenuItem> {
             label: "Clear all",
             enabled: state.cards > 0,
         },
+        MenuItem::Command {
+            id: ID_TEST,
+            label: "Send test notification",
+            enabled: true,
+        },
         MenuItem::Submenu {
             label: "Settings",
             items: settings_items(&state.settings),
+        },
+        MenuItem::Submenu {
+            label: "About",
+            items: about_items(),
         },
         MenuItem::Separator,
         MenuItem::Command {
@@ -216,23 +240,46 @@ pub fn menu_items(state: MenuState) -> Vec<MenuItem> {
     ]
 }
 
-/// The items of the `Settings` submenu: three check items, a tone submenu, a separator and three radio submenus.
+/// The lines of the `About` submenu: the version, the sound credit and the licence.
+fn about_items() -> Vec<MenuItem> {
+    vec![
+        MenuItem::Info {
+            label: concat!("toastdeck ", env!("CARGO_PKG_VERSION")),
+        },
+        MenuItem::Info {
+            label: "Sounds: Android Open Source Project",
+        },
+        MenuItem::Info {
+            label: "MIT License",
+        },
+    ]
+}
+
+/// The items of the `Settings` submenu: two check items, a separator, the sound items, a separator
+/// and three radio submenus.
+///
+/// High priority is only in effect with start with Windows, so it is greyed out and unchecked while
+/// start with Windows is off.
 fn settings_items(settings: &Settings) -> Vec<MenuItem> {
     vec![
         MenuItem::Check {
             id: ID_START_WITH_WINDOWS,
             label: "Start with Windows",
             checked: settings.start_with_windows,
+            enabled: true,
         },
         MenuItem::Check {
             id: ID_HIGH_PRIORITY,
             label: "High priority",
-            checked: settings.high_priority,
+            checked: settings.start_with_windows && settings.high_priority,
+            enabled: settings.start_with_windows,
         },
+        MenuItem::Separator,
         MenuItem::Check {
             id: ID_SOUND,
             label: "Play sound",
             checked: settings.sound,
+            enabled: true,
         },
         MenuItem::Submenu {
             label: "Sound tone",
@@ -293,17 +340,25 @@ fn corner_items(current: Corner) -> Vec<MenuItem> {
         .collect()
 }
 
-/// One radio item per sound tone, in [`Tone::ALL`] order; `current` is selected.
+/// Number of tones in each column of the tone list; a column break comes before the tones at
+/// indexes 18 and 36.
+const TONE_COLUMN_START: usize = 18;
+
+/// One radio item per sound tone, in [`Tone::ALL`] order; `current` is selected. Column breaks
+/// split the list into columns as described at [`TONE_COLUMN_START`].
 fn tone_items(current: Tone) -> Vec<MenuItem> {
-    Tone::ALL
-        .iter()
-        .enumerate()
-        .map(|(index, tone)| MenuItem::Radio {
+    let mut items = Vec::with_capacity(Tone::ALL.len() + 2);
+    for (index, tone) in Tone::ALL.iter().enumerate() {
+        if index == TONE_COLUMN_START || index == 2 * TONE_COLUMN_START {
+            items.push(MenuItem::ColumnBreak);
+        }
+        items.push(MenuItem::Radio {
             id: ID_TONE_BASE + index as u32,
             label: tone.label(),
             selected: *tone == current,
-        })
-        .collect()
+        });
+    }
+    items
 }
 
 /// The text of a screen corner in the tray menu.
@@ -397,7 +452,7 @@ mod tests {
                 | MenuItem::Check { id, .. }
                 | MenuItem::Radio { id, .. } => out.push(*id),
                 MenuItem::Submenu { items, .. } => collect_ids(items, out),
-                MenuItem::Separator => {}
+                MenuItem::Separator | MenuItem::ColumnBreak | MenuItem::Info { .. } => {}
             }
         }
     }
@@ -442,17 +497,117 @@ mod tests {
     #[test]
     fn separator_comes_before_quit() {
         let items = menu_items(state(CaptureAccess::Allowed, 2));
-        assert_eq!(items.len(), 5);
+        assert_eq!(items.len(), 7);
+        assert_eq!(
+            items[0],
+            MenuItem::Command {
+                id: ID_RETRY,
+                label: "Retry notification access",
+                enabled: false,
+            }
+        );
+        assert_eq!(command(&items, ID_CLEAR_ALL), ("Clear all", true));
+        assert_eq!(command(&items, ID_TEST), ("Send test notification", true));
         assert!(matches!(
-            items[2],
+            items[3],
             MenuItem::Submenu {
                 label: "Settings",
                 ..
             }
         ));
-        assert_eq!(items[3], MenuItem::Separator);
+        assert!(matches!(items[4], MenuItem::Submenu { label: "About", .. }));
+        assert_eq!(items[5], MenuItem::Separator);
         assert_eq!(command(&items, ID_QUIT), ("Quit", true));
-        assert!(matches!(items[4], MenuItem::Command { id: ID_QUIT, .. }));
+        assert!(matches!(items[6], MenuItem::Command { id: ID_QUIT, .. }));
+    }
+
+    #[test]
+    fn about_shows_the_version_and_credits() {
+        let items = menu_items(state(CaptureAccess::Allowed, 0));
+        let about = submenu(&items, "About");
+        assert_eq!(
+            about,
+            [
+                MenuItem::Info {
+                    label: concat!("toastdeck ", env!("CARGO_PKG_VERSION")),
+                },
+                MenuItem::Info {
+                    label: "Sounds: Android Open Source Project",
+                },
+                MenuItem::Info {
+                    label: "MIT License",
+                },
+            ]
+        );
+        assert_eq!(
+            about[0],
+            MenuItem::Info {
+                label: concat!("toastdeck ", env!("CARGO_PKG_VERSION")),
+            }
+        );
+    }
+
+    #[test]
+    fn high_priority_is_greyed_and_unchecked_without_start_with_windows() {
+        let settings = Settings {
+            start_with_windows: false,
+            high_priority: true,
+            ..Settings::default()
+        };
+        let items = menu_items(with_settings(settings));
+        let entries = submenu(&items, "Settings");
+        assert_eq!(
+            entries[1],
+            MenuItem::Check {
+                id: ID_HIGH_PRIORITY,
+                label: "High priority",
+                checked: false,
+                enabled: false,
+            }
+        );
+    }
+
+    #[test]
+    fn high_priority_is_enabled_and_checked_with_start_with_windows() {
+        let settings = Settings {
+            start_with_windows: true,
+            high_priority: true,
+            ..Settings::default()
+        };
+        let items = menu_items(with_settings(settings));
+        let entries = submenu(&items, "Settings");
+        assert_eq!(
+            entries[1],
+            MenuItem::Check {
+                id: ID_HIGH_PRIORITY,
+                label: "High priority",
+                checked: true,
+                enabled: true,
+            }
+        );
+    }
+
+    #[test]
+    fn column_breaks_split_the_tone_list() {
+        let items = menu_items(with_settings(Settings::default()));
+        let tones = submenu(submenu(&items, "Settings"), "Sound tone");
+        let breaks: Vec<usize> = tones
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| **item == MenuItem::ColumnBreak)
+            .map(|(index, _)| index)
+            .collect();
+        // Each break sits in front of the radio at index 18 and index 36 of the tone list.
+        assert_eq!(breaks, [18, 37]);
+        assert_eq!(tones.len(), Tone::ALL.len() + 2);
+        assert!(matches!(
+            tones[19],
+            MenuItem::Radio { id, .. } if id == ID_TONE_BASE + 18
+        ));
+        assert!(matches!(
+            tones[38],
+            MenuItem::Radio { id, .. } if id == ID_TONE_BASE + 36
+        ));
     }
 
     #[test]
@@ -465,13 +620,14 @@ mod tests {
         };
         let items = menu_items(with_settings(settings));
         let entries = submenu(&items, "Settings");
-        assert_eq!(entries.len(), 8);
+        assert_eq!(entries.len(), 9);
         assert_eq!(
             entries[0],
             MenuItem::Check {
                 id: ID_START_WITH_WINDOWS,
                 label: "Start with Windows",
                 checked: true,
+                enabled: true,
             }
         );
         assert_eq!(
@@ -480,40 +636,43 @@ mod tests {
                 id: ID_HIGH_PRIORITY,
                 label: "High priority",
                 checked: false,
+                enabled: true,
             }
         );
+        assert_eq!(entries[2], MenuItem::Separator);
         assert_eq!(
-            entries[2],
+            entries[3],
             MenuItem::Check {
                 id: ID_SOUND,
                 label: "Play sound",
                 checked: false,
+                enabled: true,
             }
         );
         assert!(matches!(
-            entries[3],
+            entries[4],
             MenuItem::Submenu {
                 label: "Sound tone",
                 ..
             }
         ));
-        assert_eq!(entries[4], MenuItem::Separator);
+        assert_eq!(entries[5], MenuItem::Separator);
         assert!(matches!(
-            entries[5],
+            entries[6],
             MenuItem::Submenu {
                 label: "Card duration",
                 ..
             }
         ));
         assert!(matches!(
-            entries[6],
+            entries[7],
             MenuItem::Submenu {
                 label: "Screen corner",
                 ..
             }
         ));
         assert!(matches!(
-            entries[7],
+            entries[8],
             MenuItem::Submenu { label: "Theme", .. }
         ));
     }
@@ -685,6 +844,7 @@ mod tests {
         for command in [
             TrayCommand::RetryAccess,
             TrayCommand::ClearAll,
+            TrayCommand::SendTest,
             TrayCommand::Quit,
         ] {
             assert_eq!(command_for_id(id_for_command(command)), Some(command));
@@ -743,8 +903,8 @@ mod tests {
         for menu in [state(CaptureAccess::Denied, 0), with_settings(settings)] {
             let mut ids = Vec::new();
             collect_ids(&menu_items(menu), &mut ids);
-            // Retry, clear all, three checks, five durations, four corners, eight tones, three themes and quit.
-            assert_eq!(ids.len(), 26);
+            // Retry, clear all, test, quit, three checks, five durations, four corners, 53 tones and three themes.
+            assert_eq!(ids.len(), 72);
             let mut unique = ids.clone();
             unique.sort_unstable();
             unique.dedup();
@@ -757,7 +917,16 @@ mod tests {
 
     #[test]
     fn unknown_id_is_not_a_command() {
-        for id in [0, 1000, 1007, 1099, 1105, 1204, 1308, 1403, u32::MAX] {
+        for id in [
+            0,
+            1000,
+            1099,
+            1105,
+            1204,
+            1300 + Tone::ALL.len() as u32,
+            1403,
+            u32::MAX,
+        ] {
             assert_eq!(command_for_id(id), None, "id {id}");
         }
     }
