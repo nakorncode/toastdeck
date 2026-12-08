@@ -57,7 +57,7 @@ if ($info.FileVersion -and $info.FileVersion.StartsWith('0.1.0')) {
     Report-Fail 'file-version' "expected prefix '0.1.0', got '$($info.FileVersion)'"
 }
 
-# (4) Embedded icon: sample the pixel at the centre column, 69% down the height.
+# (4) Embedded icon: sample the pixel at the centre column, 78% down the height.
 try {
     Add-Type -AssemblyName System.Drawing
     $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe)
@@ -66,7 +66,7 @@ try {
     } else {
         $bitmap = $icon.ToBitmap()
         $x = [int][math]::Floor($bitmap.Width / 2)
-        $y = [int][math]::Floor(0.69 * $bitmap.Height)
+        $y = [int][math]::Floor(0.78 * $bitmap.Height)
         $pixel = $bitmap.GetPixel($x, $y)
         $targets = @(0x63, 0x66, 0xF1)
         $actual = @($pixel.R, $pixel.G, $pixel.B)
