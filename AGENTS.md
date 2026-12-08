@@ -1,6 +1,6 @@
 # toastdeck
 
-<!-- loom:start v:8 -->
+<!-- loom:start v:9 -->
 ## Working with loom
 
 Specs, tasks and decisions live in the repository. Chat in the user's language; write documents in
@@ -15,6 +15,7 @@ English.
 | review finished work against the standards and the spec, and fix what the spec covers | `loom-review` |
 | see which skill to run now, from the state of the repository | `loom-guide` |
 | prune finished rows and emptied notes from the roadmap | `loom-prune-roadmap` |
+| release a version, or see how and which number comes next | `loom-release` |
 | investigate a question | `loom-research` |
 | pass work to another session | `loom-handoff` |
 | manage this repository's skills | `loom-equip` |
@@ -25,7 +26,7 @@ English.
 - The interview is optional: a work item without one has its open questions settled by the model.
 - Documents: `docs/work/<id>/` (`spec.md`, `interview.md`, `tasks/NN-slug.md`, `review.md`,
   `questions.md`), `docs/decisions/`, `docs/research/`, `docs/handoff/`, `docs/ROADMAP.md`,
-  `GLOSSARY.md`. `<id>` is `YYYYMMDD-HHmm-<slug>`.
+  `docs/RELEASE.md`, `GLOSSARY.md`. `<id>` is `YYYYMMDD-HHmm-<slug>`.
 - Create only the files the current task needs, and keep loom's notes inside the work item. Leave
   documents and folders of other tools alone.
 - `status` in frontmatter is the only record of progress. A task changes only the paths in its `owns`.
