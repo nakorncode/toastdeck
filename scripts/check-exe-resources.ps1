@@ -51,10 +51,12 @@ if ($info.FileDescription -and $info.FileDescription.StartsWith('ToastDeck')) {
     Report-Fail 'file-description' "expected prefix 'ToastDeck', got '$($info.FileDescription)'"
 }
 
-if ($info.FileVersion -and $info.FileVersion.StartsWith('0.1.0')) {
+$manifest = Get-Content -LiteralPath (Join-Path $root 'Cargo.toml') -Raw
+$version = [regex]::Match($manifest, '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+if ($version -and $info.FileVersion -and $info.FileVersion.StartsWith($version)) {
     Report-Ok 'file-version'
 } else {
-    Report-Fail 'file-version' "expected prefix '0.1.0', got '$($info.FileVersion)'"
+    Report-Fail 'file-version' "expected prefix '$version', got '$($info.FileVersion)'"
 }
 
 # (4) Embedded icon: sample the pixel at the centre column, 78% down the height.

@@ -6,15 +6,26 @@ Windows shows a toast notification for a few seconds and then it is gone, one at
 - Light and dark themes, a screen corner of your choice and a chime from 48 Android notification tones.
 - A tray icon for everything else. No account, and no network code.
 
-## Status
+Built and tried on Windows 11; Windows 10 is untested.
 
-Early development. There is no published release yet; until there is one, [build the setup file yourself](CONTRIBUTING.md). Built and tried on Windows 11; Windows 10 is untested.
+## Download
+
+1. Open [the latest release](https://github.com/nakorncode/toastdeck/releases/latest).
+2. Under `Assets`, download `toastdeck-setup-<version>.exe`.
+
+To check the download, run this PowerShell command in the folder that holds the file, and compare the result with the contents of the `.sha256` file of the same release:
+
+```powershell
+Get-FileHash .\toastdeck-setup-<version>.exe -Algorithm SHA256
+```
 
 ## Install
 
-Run `toastdeck-setup-<version>.exe`. It asks no questions: it installs ToastDeck for your account to `%LOCALAPPDATA%\Programs\toastdeck`, adds a Start menu entry and starts it. No administrator rights are needed.
+Run the downloaded file. It asks no questions: it installs ToastDeck for your account to `%LOCALAPPDATA%\Programs\toastdeck`, adds a Start menu entry and starts it. No administrator rights are needed.
 
-The setup file is not code-signed, so Windows SmartScreen may warn about an unknown publisher.
+The setup file is not code-signed, so Windows SmartScreen may warn about an unknown publisher. To run it anyway, choose `More info`, then `Run anyway`.
+
+To build the setup file from the source instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## First run
 
