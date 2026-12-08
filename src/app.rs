@@ -22,7 +22,7 @@ use crate::overlay::window::{self, Overlay, UiMessage};
 use crate::settings::{self, CardDuration, Settings};
 use crate::sound::{self, Tone};
 use crate::theme::{self, ThemeChoice};
-use crate::tray::menu::{MenuState, TrayCommand};
+use crate::tray::menu::{high_priority_in_effect, MenuState, TrayCommand};
 use crate::tray::window::Tray;
 
 /// Title of the test notification sent from the tray menu.
@@ -133,11 +133,6 @@ pub fn apply_setting(settings: &mut Settings, command: TrayCommand) -> Change {
         | TrayCommand::SendTest
         | TrayCommand::Quit => Change::None,
     }
-}
-
-/// Whether high priority is in effect: it only applies together with start with Windows.
-pub fn high_priority_in_effect(settings: &Settings) -> bool {
-    settings.start_with_windows && settings.high_priority
 }
 
 /// Whether a drained event should make a new card chime.

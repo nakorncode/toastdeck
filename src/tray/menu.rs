@@ -255,6 +255,11 @@ fn about_items() -> Vec<MenuItem> {
     ]
 }
 
+/// Whether high priority is in effect: it only applies together with start with Windows.
+pub fn high_priority_in_effect(settings: &Settings) -> bool {
+    settings.start_with_windows && settings.high_priority
+}
+
 /// The items of the `Settings` submenu: two check items, a separator, the sound items, a separator
 /// and three radio submenus.
 ///
@@ -271,7 +276,7 @@ fn settings_items(settings: &Settings) -> Vec<MenuItem> {
         MenuItem::Check {
             id: ID_HIGH_PRIORITY,
             label: "High priority",
-            checked: settings.start_with_windows && settings.high_priority,
+            checked: high_priority_in_effect(settings),
             enabled: settings.start_with_windows,
         },
         MenuItem::Separator,
